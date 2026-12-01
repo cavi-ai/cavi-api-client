@@ -12,6 +12,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Pi coding agent provider on the Node.js-only
+  `@cavi-ai/api-client/providers/pi` entry. `PiRpcClient` and
+  `createPiProviderModule` drive Pi's JSON Lines RPC mode (`pi --mode rpc`)
+  with one owned child process per run in an explicit absolute `cwd`. Runs and
+  streaming map text deltas, tool executions, and `agent_settled` to the
+  canonical contracts; `getRun`/`cancelRun` are sync-store with Pi `abort` for
+  in-flight runs; `runTimeoutMs` bounds `startRun`; `dispose()` aborts
+  in-flight runs. Extension dialogs are declined so headless runs never block.
+  Verified against Pi 1.7.0.
+- Native Python Pi client through `create_runtime_client("pi", cwd=...)`, with
+  the same process model and status mapping, checked against shared
+  TypeScript/Python transcripts.
+- `pi` entries in `PROVIDER_CAPABILITIES` and
+  `RUNTIME_PROVIDER_CAPABILITY_MATRIX` (runs and streaming over a stable
+  `stdio` transport).
 - Forward `normalizeRunStatus` from `createApiClient("openclaw", ...)` to the
   OpenClaw runtime client for opt-in canonical run outcomes and exact text.
 - Document agent quickstart recipes for OpenClaw CLI mode and AGY orchestration

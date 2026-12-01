@@ -78,6 +78,15 @@ for response ownership, deadlines, cancellation, typed errors, credentials,
 Fetch controls, and runnable packed-package tests. Check the changelog for
 behavior changes before using the guide with an older package.
 
+## Pi coding agent (0.23.0)
+
+Version 0.23.0 adds `PiRpcClient` and `createPiProviderModule` on the
+Node.js-only `@cavi-ai/api-client/providers/pi` entry, plus native Python
+`create_runtime_client("pi", cwd=...)`. The adapter drives Pi's JSON Lines RPC
+mode (`pi --mode rpc`) with one owned child process per run; it has no HTTP
+routes. TypeScript declares `runs` and `streaming`; lifecycle is sync-store with
+`abort` for in-flight runs. See the [Pi guide](docs/guides/pi.md).
+
 ## Python runtime access (0.21.0)
 
 Version 0.21.0 provides [Python runtime access](docs/guides/python-runtime.md)

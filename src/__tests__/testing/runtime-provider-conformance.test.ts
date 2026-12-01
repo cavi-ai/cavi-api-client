@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { RuntimeClient } from "../../core/runtime/client";
 import type { RuntimeProviderModule } from "../../core/runtime/providers/index";
 import { createClaudeProviderModule } from "../../providers/claude/provider-module";
@@ -6,6 +6,7 @@ import { createClaudeManagedAgentProviderModule } from "../../providers/claude/m
 import { createCodexProviderModule } from "../../providers/codex/provider-module";
 import { createAgyProviderModule } from "../../providers/agy/provider-module";
 import { createOpenCodeProviderModule } from "../../providers/opencode/provider-module";
+import { createPiProviderModule } from "../../providers/pi/provider-module";
 import { inspectRuntimeProviderConformance } from "../../testing/index";
 
 const client = (supports = { runs: true }): RuntimeClient => ({
@@ -191,6 +192,26 @@ describe("inspectRuntimeProviderConformance", () => {
         { method: "GET", url: "https://opencode.example/session/ses_foreign?directory=%2Frepo" },
         { method: "POST", url: "https://opencode.example/session/ses_foreign/abort?directory=%2Frepo" },
       ]);
+    });
+
+    it("pi is sync-store + streamRun without spawning a process", async () => {
+      const spawnImpl = vi.fn(() => {
+        throw new Error("conformance must not spawn Pi");
+      });
+      const module = createPiProviderModule({ cwd: "/repo", spawnImpl });
+      const report = await inspectRuntimeProviderConformance({
+        module,
+        clientOptions: { baseUrl: "https://ignored.example" },
+        runLifecycleSemantics: "sync-store",
+      });
+
+      expect(report.valid).toBe(true);
+      expect(report.checks.find((c) => c.id === "provider-kind")?.status).toBe("pass");
+      expect(report.checks.find((c) => c.id === "capabilities")?.status).toBe("pass");
+      expect(report.checks.find((c) => c.id === "streaming-method")?.status).toBe("pass");
+      expect(report.checks.find((c) => c.id === "streaming-path")?.status).toBe("pass");
+      expect(report.checks.find((c) => c.id === "run-lifecycle-sync-store")?.status).toBe("pass");
+      expect(spawnImpl).not.toHaveBeenCalled();
     });
 
     it("agy is sync-store + streamRun", async () => {

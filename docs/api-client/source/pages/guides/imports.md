@@ -60,6 +60,7 @@ entries when an application needs only one provider surface.
 | Hermes | `@cavi-ai/api-client/providers/hermes` | `@cavi-ai/api-client/providers/hermes/runtime` |
 | OpenClaw | `@cavi-ai/api-client/providers/openclaw` | `@cavi-ai/api-client/providers/openclaw/runtime` |
 | OpenCode | `@cavi-ai/api-client/providers/opencode` | |
+| Pi coding agent (Node.js only; see [version requirements](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/provider-compatibility.md#pi-coding-agent-0230)) | `@cavi-ai/api-client/providers/pi` | |
 
 ## Extensions, frameworks, and testing
 

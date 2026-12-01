@@ -24,9 +24,10 @@ import { createRuntimeProviderRegistry } from "@cavi-ai/api-client/core/runtime/
 import { HERMES_PROVIDER_MODULE } from "@cavi-ai/api-client/providers/hermes";
 import { AGY_PROVIDER_MODULE, AgyApiClient, createAgyProviderModule } from "@cavi-ai/api-client/providers/agy";
 import { OpenCodeApiClient, OPENCODE_RUNTIME_SUPPORT, createOpenCodeProviderModule } from "@cavi-ai/api-client/providers/opencode";
+import { PiRpcClient, PI_RUNTIME_SUPPORT, createPiProviderModule } from "@cavi-ai/api-client/providers/pi";
 import { LIBRARY_API_BASE_PATH, resolvePluginApiPath, withCaviRuntimeControlProviders } from "@cavi-ai/api-client/extensions/cavi";
 import { RUNTIME_CONTROL_SCENARIOS, runRawGatewayConformance, runRuntimeControlScenarios } from "@cavi-ai/api-client/testing";
-const symbols = [GATEWAY_RAW_EXTENSION, SUBPATH_GATEWAY_RAW_EXTENSION, createRuntimeControlClient, CapabilityUnavailable, createRuntimeProviderRegistry, HERMES_PROVIDER_MODULE, AGY_PROVIDER_MODULE, AgyApiClient, createAgyProviderModule, OpenCodeApiClient, createOpenCodeProviderModule, OPENCODE_RUNTIME_SUPPORT, withCaviRuntimeControlProviders, RUNTIME_CONTROL_SCENARIOS, runRawGatewayConformance, runRuntimeControlScenarios];
+const symbols = [GATEWAY_RAW_EXTENSION, SUBPATH_GATEWAY_RAW_EXTENSION, createRuntimeControlClient, CapabilityUnavailable, createRuntimeProviderRegistry, HERMES_PROVIDER_MODULE, AGY_PROVIDER_MODULE, AgyApiClient, createAgyProviderModule, OpenCodeApiClient, createOpenCodeProviderModule, OPENCODE_RUNTIME_SUPPORT, PiRpcClient, createPiProviderModule, PI_RUNTIME_SUPPORT, withCaviRuntimeControlProviders, RUNTIME_CONTROL_SCENARIOS, runRawGatewayConformance, runRuntimeControlScenarios];
 if (symbols.some((symbol) => symbol === undefined)) throw new Error("packed runtime-control export missing");
 if (GATEWAY_RAW_EXTENSION !== SUBPATH_GATEWAY_RAW_EXTENSION || GATEWAY_RAW_EXTENSION.id !== "gateway.raw") throw new Error("packed raw-gateway descriptor mismatch");
 const packedAgyModule = createAgyProviderModule({ apiKey: "packed-test-key" });
@@ -53,6 +54,13 @@ if (OPENCODE_RUNTIME_SUPPORT.runs !== true || OPENCODE_RUNTIME_SUPPORT.streaming
 openCodeRequests.length = 0;
 await packedOpenCodeClient.probeHealth();
 if (openCodeRequests.length !== 1 || openCodeRequests[0].method !== "GET" || openCodeRequests[0].url !== "https://opencode.example/global/health") throw new Error("packed OpenCode captured baseUrl or health request mismatch");
+const packedPiModule = createPiProviderModule({ cwd: "/repo", defaultModel: "faux/scripted" });
+const packedPiClient = packedPiModule.createClient();
+if (packedPiModule.kind !== "pi") throw new Error("created Pi provider module kind mismatch");
+if (!(packedPiClient instanceof PiRpcClient)) throw new Error("created Pi client type mismatch");
+if (PI_RUNTIME_SUPPORT.runs !== true || PI_RUNTIME_SUPPORT.streaming !== true) throw new Error("packed Pi capability mismatch");
+const packedPiDryRun = await packedPiClient.startRun({ input: "packed", dryRun: true });
+if (packedPiDryRun.status !== "dry_run" || packedPiDryRun.model !== "faux/scripted") throw new Error("packed Pi dry run mismatch");
 if (LIBRARY_API_BASE_PATH !== "/api/plugins/library") throw new Error("packed library base path export missing");
 if (resolvePluginApiPath("machine", "media") !== "/api/plugins/machine/media") throw new Error("packed plugin path resolver missing");
 `;
@@ -67,6 +75,7 @@ import type { RuntimeClientOptions as SubpathRuntimeClientOptions } from "@cavi-
 import type { RuntimeProviderModule } from "@cavi-ai/api-client/core/runtime/providers";
 import type { AgyApiClientOptions } from "@cavi-ai/api-client/providers/agy";
 import type { OpenCodeApiClientOptions } from "@cavi-ai/api-client/providers/opencode";
+import type { PiRpcClientOptions } from "@cavi-ai/api-client/providers/pi";
 import type { GatewayRpcClientOptions } from "@cavi-ai/api-client/core/gateway";
 import type { RawGatewayChannel as SubpathRawGatewayChannel } from "@cavi-ai/api-client/core/runtime";
 const scenarioEnvironment = null as RuntimeControlScenarioEnvironment | null;
@@ -104,6 +113,8 @@ const agyOptions: AgyApiClientOptions = {
 const typedAgyModule: RuntimeProviderModule = packedAgyModule;
 const opencodeOptions: OpenCodeApiClientOptions = { baseUrl: "https://opencode.example", scope: { directory: "/repo" } };
 const typedOpenCodeModule: RuntimeProviderModule = packedOpenCodeModule;
+const piOptions: PiRpcClientOptions = { cwd: "/repo", args: ["--tools", "read"], runTimeoutMs: 60_000 };
+const typedPiModule: RuntimeProviderModule = packedPiModule;
 // @ts-expect-error provider authentication stays provider-owned
 const invalidRuntimeAuth: RuntimeClientOptions = { auth: { bearerToken: "secret" } };
 // @ts-expect-error generic headers stay provider-owned
@@ -125,6 +136,8 @@ void agyOptions;
 void typedAgyModule;
 void opencodeOptions;
 void typedOpenCodeModule;
+void piOptions;
+void typedPiModule;
 void invalidRuntimeAuth;
 void invalidRuntimeHeaders;
 `;

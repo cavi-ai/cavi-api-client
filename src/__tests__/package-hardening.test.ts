@@ -852,6 +852,7 @@ describe("package hardening", () => {
       "@cavi-ai/api-client/core/runtime/providers",
       "@cavi-ai/api-client/providers/hermes",
       "@cavi-ai/api-client/providers/opencode",
+      "@cavi-ai/api-client/providers/pi",
       "@cavi-ai/api-client/extensions/cavi",
       "@cavi-ai/api-client/testing",
     ]) expect(packedConsumerScript).toContain(specifier);
@@ -1315,6 +1316,11 @@ describe("package hardening", () => {
       types: "./dist/providers/opencode/index.d.ts",
       import: "./dist/providers/opencode/index.js",
       default: "./dist/providers/opencode/index.js",
+    });
+    expect(packageJson.exports["./providers/pi"]).toEqual({
+      types: "./dist/providers/pi/index.d.ts",
+      import: "./dist/providers/pi/index.js",
+      default: "./dist/providers/pi/index.js",
     });
     expect(read(path.join(SRC_ROOT, "index.ts"))).toContain(
       'from "./core/gateway/providers/index.js"',

@@ -4,6 +4,17 @@ The additions below require version 0.21.0 or newer unless noted. Existing provi
 defaults remain compatible. The checked-in reference uses an independently pinned source snapshot;
 published release documentation is built from that release's npm artifact.
 
+## Pi coding agent (0.23.0)
+
+Version 0.23.0 adds an opt-in Pi coding-agent adapter for TypeScript
+(`@cavi-ai/api-client/providers/pi`, Node.js only) and native Python
+(`create_runtime_client("pi", cwd=...)`). Each run owns one `pi --mode rpc`
+child process in an explicit absolute `cwd`; the session ID is the run ID.
+TypeScript supports runs and streaming; Python provides lifecycle calls. Both
+remember terminal statuses locally, report `running` for in-flight runs, and
+send Pi's `abort` on cancellation. Extension dialogs are declined so headless
+runs never block. Verified against Pi 1.7.0; see the [Pi guide](pi.md).
+
 ## Runtime lifecycle and profile configuration (0.22.0)
 
 Version 0.22.0 adds bounded Python `wait_for_run` and guarded OpenClaw

@@ -14,6 +14,7 @@ describe("runtime provider capability matrix", () => {
       "hermes",
       "openclaw",
       "opencode",
+      "pi",
     ]);
   });
 
@@ -83,6 +84,13 @@ describe("runtime provider capability matrix", () => {
         transports: { http, sse },
         controlPlane: {},
       },
+      pi: {
+        runtime: { runs: true, streaming: true },
+        transports: {
+          stdio: { kind: "stdio", stability: "stable", authenticated: false, cancellation: true },
+        },
+        controlPlane: {},
+      },
     });
   });
 
@@ -93,7 +101,7 @@ describe("runtime provider capability matrix", () => {
     expect(getRuntimeProviderCapabilityRow("codex-responses")).toBe(
       RUNTIME_PROVIDER_CAPABILITY_MATRIX.codex,
     );
-    for (const kind of ["agy", "claude-managed-agents", "hermes", "openclaw"] as const) {
+    for (const kind of ["agy", "claude-managed-agents", "hermes", "openclaw", "opencode", "pi"] as const) {
       expect(getRuntimeProviderCapabilityRow(kind)).toBeDefined();
     }
     expect(getRuntimeProviderCapabilityRow("nope")).toBeUndefined();
