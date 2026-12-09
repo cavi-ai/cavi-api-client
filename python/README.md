@@ -9,7 +9,7 @@ The Python distribution is named `cavi-api-client`, matching
 
 Version 0.21.0 includes OpenCode `api_version=2` and Managed Agents
 `observe_run_completion=True`. See the
-[provider compatibility guide](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/provider-compatibility.md) for setup
+[provider compatibility guide](https://cavi-ai.xyz/docs/api-client/concepts/compatibility/) for setup
 and supported operations.
 
 Install from this repository before the first PyPI release:
