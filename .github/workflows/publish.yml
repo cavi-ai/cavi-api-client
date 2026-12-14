@@ -31,8 +31,7 @@ jobs:
     if: ${{ github.event_name == 'release' }}
     permissions:
       contents: read
-      id-token: write
-    runs-on: ubuntu-latest
+    runs-on: linux-x64
     env:
       HUSKY: 0
     steps:
@@ -65,20 +64,15 @@ jobs:
       - name: Verify package
         run: pnpm run verify
 
-      # Trusted publishing (OIDC): no NPM_TOKEN. The npm CLI (>= 11.5.1) exchanges
-      # the GitHub OIDC token (id-token: write above) for a short-lived npm
-      # credential and attaches provenance automatically. Node 22 ships npm 10.x,
-      # which predates trusted publishing, so upgrade npm first. (pnpm signs
-      # provenance but does not perform the registry OIDC token exchange.)
-      # Pin to npm 11.x: `npm@latest` is 12.0.0, whose `--provenance` path crashes
-      # with `Cannot find module 'sigstore'`. 11.x supports trusted publishing and
-      # has working provenance.
-      # Requires a Trusted Publisher configured for @cavi-ai/api-client on
-      # npmjs.com pointing at this repo + workflow file (publish.yml).
       - name: Publish package
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::NPM_TOKEN is required"
+            exit 1
+          fi
           # Idempotent: if this version is already on npm (e.g. a Release was
           # created/backfilled for an already-published version), skip the
           # publish so the run stays green instead of erroring on
@@ -102,9 +96,7 @@ jobs:
             echo "::error::pnpm pack did not produce ${TARBALL}"
             exit 1
           fi
-          npm install -g npm@11
-          npm --version
-          npm publish "$TARBALL" --access public --provenance
+          npm publish "$TARBALL" --access public
 
   docs:
     name: Publish npm-derived documentation
