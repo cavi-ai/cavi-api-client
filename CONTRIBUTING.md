@@ -12,7 +12,7 @@ requests, reviews, and discussions.
 ## Quick start
 
 ```sh
-git clone https://github.com/cavi-ai/cavi-api-client.git
+git clone https://git.cavi-ai.xyz/cavi-ai/cavi-api-client.git
 cd cavi-api-client
 pnpm install
 

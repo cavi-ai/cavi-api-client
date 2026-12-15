@@ -11,7 +11,7 @@ WebSocket dependency.
 This reference describes the selected documentation artifact. The native
 OpenCode `api_version=2` and Managed Agents `observe_run_completion=True`
 options have separate version requirements documented in the
-[provider compatibility guide](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/provider-compatibility.md).
+[provider compatibility guide](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/docs/guides/provider-compatibility.md).
 Existing installs retain their current defaults.
 
 Newer packages expose bounded `client.wait_for_run(run, ...)` and
@@ -19,7 +19,7 @@ Newer packages expose bounded `client.wait_for_run(run, ...)` and
 one-second poll interval, and a 60-second local deadline. `RunWaitResult`
 contains `reason`, the last observed `run`, and `polls`. Local timeout or a
 `cancel_event` does not cancel backend work or the in-flight retrieval. See the
-[polling guide](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/python-runtime.md#bounded-polling-0220).
+[polling guide](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/docs/guides/python-runtime.md#bounded-polling-0220).
 
 ## Install
 
@@ -132,7 +132,7 @@ newly created sessions, and then closes client-owned HTTP. Cancelling the
 
 `RuntimeClient.connect` remains available for application-owned TypeScript
 adapters. This mode requires Node 20+ and uses a bounded JSON Lines subprocess.
-See the [bridge guide](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/python-runtime-bridge.md).
+See the [bridge guide](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/docs/guides/python-runtime-bridge.md).
 
 Python CI builds the source archive and wheel, installs into a fresh environment,
 and tests local HTTP/WebSocket transports with Node/npm absent from PATH on

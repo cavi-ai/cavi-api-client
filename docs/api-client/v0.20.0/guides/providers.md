@@ -11,7 +11,7 @@ Those functions should accept application input, not provider credentials.
 This reference describes the selected documentation artifact. For the
 OpenCode v2 polling adapter, Hermes profile routing, Managed Agents observed
 completion, and OpenClaw normalization options, see the
-[provider compatibility guide](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/provider-compatibility.md).
+[provider compatibility guide](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/docs/guides/provider-compatibility.md).
 That guide states the version requirements; the examples below retain existing defaults.
 
 | Provider | Execution lifecycle | Batch | Required configuration |
@@ -72,7 +72,7 @@ timeout should request cancellation.
 
 Older releases normalize the response's `output_text` field without flattening
 native `output` items. A completed response can have no normalized text. Check the
-[repository changelog](https://github.com/cavi-ai/cavi-api-client/blob/main/CHANGELOG.md)
+[repository changelog](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/CHANGELOG.md)
 before relying on it.
 
 [Codex operations](../operations/providers/codex.md)
@@ -163,7 +163,7 @@ Streaming subscribes before submission and has no reconnect/replay.
 Cancellation requests a server session abort.
 The separate v2 adapter uses HTTP polling and does not support
 streaming; see the
-[provider compatibility guide](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/provider-compatibility.md#opencode-v2).
+[provider compatibility guide](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/docs/guides/provider-compatibility.md#opencode-v2).
 
 [OpenCode operations](../operations/providers/opencode.md)
 

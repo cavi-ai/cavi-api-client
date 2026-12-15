@@ -104,7 +104,7 @@ this example compatible with the pinned published release.
 
 If the release exports `requireRunText`, use it to replace these
 execution checks. See the
-[development service example](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/run-results.md).
+[development service example](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/docs/guides/run-results.md).
 The implementation above also supports releases without that helper.
 
 The service owns its client. Reuse it within one credential/configuration scope,
