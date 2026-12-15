@@ -309,7 +309,7 @@ describe("resolveNpmRelease", () => {
       version: VERSION,
       tag: TAG,
       commit: COMMIT,
-      repository: "https://github.com/cavi-ai/cavi-api-client",
+      repository: "https://git.cavi-ai.xyz/cavi-ai/cavi-api-client",
       outputFile: path.join(await temporaryDirectory(), "release.tgz"),
       fetchImpl: registryFetch(),
     })).rejects.toThrow(/owner\/name slug/u);
