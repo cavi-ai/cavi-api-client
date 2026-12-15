@@ -34,7 +34,7 @@ src/index.ts
   fallback snapshots, and DTO shaping. It composes the generic core instead of
   changing the provider interface. The complete, compiler-checked ownership
   inventory and the four released provider forwarding exceptions are recorded
-  in [CAVI Extension Ownership](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/extension-ownership.md).
+  in [CAVI Extension Ownership](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/docs/extension-ownership.md).
   Its runtime-control registry enhancer clones an application registry and
   wraps configured OpenClaw and Hermes factories with the typed `cavi.control`
   extension; it does not mutate the base

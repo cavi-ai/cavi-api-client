@@ -104,7 +104,7 @@ the test cleanup hook. A failed stream is submitted once, without replay.
 
 Use `requireCompletedStream` and `requireStreamText` when the release exports
 them and your application requires completed output. The
-[development collector](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/run-results.md)
+[development collector](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/docs/guides/run-results.md)
 preserves facade gaps, handles text snapshots, and returns normalized usage
 when supplied by the terminal event. The implementation above also supports
 releases without these helpers.
