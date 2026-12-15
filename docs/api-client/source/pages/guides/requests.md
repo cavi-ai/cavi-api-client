@@ -68,10 +68,10 @@ a configured HTTP timeout. The helper borrows the client; its owner disposes it.
 Use `waitForRun` when exported for both time and poll budgets,
 caller cancellation during delays or pending retrievals, and an explicit stop
 reason with the last observed run. See the
-[development background example](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/docs/guides/run-results.md).
+[development background example](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/run-results.md).
 The compatible helper above also supports releases without that API.
 For server-owned run IDs, the
-[authorized background integration](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/docs/guides/owned-background-runs.md)
+[authorized background integration](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/owned-background-runs.md)
 shows read/cancel permissions and authorization before each retrieval.
 
 ## Keep identity and state
@@ -92,7 +92,7 @@ remain provider-specific.
 Text and usage are optional. Older Codex releases read `output_text` without
 flattening native `output` items, so a completed response can have no normalized
 text. Check the
-[repository changelog](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/CHANGELOG.md)
+[repository changelog](https://github.com/cavi-ai/cavi-api-client/blob/main/CHANGELOG.md)
 for availability.
 
 ## Cancel deliberately
