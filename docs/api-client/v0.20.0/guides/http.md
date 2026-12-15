@@ -22,7 +22,7 @@ they do not create runtime capabilities or validate your service's data schema.
 The versioned reference describes published `0.20.0`. Response
 ownership, cancellation, header precedence, Fetch controls, HEAD/OPTIONS,
 streamed uploads, and query composition have changed across releases. Check the
-[release changelog](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/CHANGELOG.md)
+[release changelog](https://github.com/cavi-ai/cavi-api-client/blob/main/CHANGELOG.md)
 before relying on these guarantees with an older package. `consumeResponse`
 requires a release whose export declarations include that method.
 
@@ -120,9 +120,9 @@ streaming call. Both the run-start request and event stream receive them.
 ## Run the HTTP consumer example
 
 Download
-[http-workflow.ts](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/docs/examples/development/http-workflow.ts)
+[http-workflow.ts](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/examples/development/http-workflow.ts)
 and
-[http-tests.ts](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/docs/examples/development/http-tests.ts)
+[http-tests.ts](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/examples/development/http-tests.ts)
 into `examples/` in an ESM Node project. These examples require a package
 that exports `RawHttpApiClient.consumeResponse`. To check a locally built
 candidate, install its tarball and development tools:

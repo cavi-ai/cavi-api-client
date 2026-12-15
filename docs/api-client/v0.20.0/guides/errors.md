@@ -75,7 +75,7 @@ code/type/reason strings on runs and failed stream outcomes. Codex
 responses/streams and Claude Messages error streams populate available fields;
 providers without structured information leave it absent. Existing statuses
 and error strings remain unchanged. See the
-[development guide](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/docs/guides/run-results.md#make-execution-decisions-from-structured-details)
+[development guide](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/run-results.md#make-execution-decisions-from-structured-details)
 for handling them without parsing messages or inferring retry safety.
 
 ## Give callers an actionable failure
