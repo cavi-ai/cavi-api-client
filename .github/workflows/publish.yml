@@ -64,15 +64,11 @@ jobs:
       - name: Verify package
         run: pnpm run verify
 
-      - name: Publish package
+      - name: Check npm release
+        id: npm-release
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
-          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
-            echo "::error::NPM_TOKEN is required"
-            exit 1
-          fi
           # Idempotent: if this version is already on npm (e.g. a Release was
           # created/backfilled for an already-published version), skip the
           # publish so the run stays green instead of erroring on
@@ -84,8 +80,18 @@ jobs:
           fi
           if npm view "@cavi-ai/api-client@${PKG_VERSION}" version >/dev/null 2>&1; then
             echo "::notice::@cavi-ai/api-client@${PKG_VERSION} is already published — skipping publish (idempotent)."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+          echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Pack release package
+        id: npm-pack
+        if: steps.npm-release.outputs.publish == 'true'
+        env:
+          PKG_VERSION: ${{ steps.npm-release.outputs.version }}
+        run: |
           # The stable documentation pin is an older reference artifact. Publish
           # a fresh pack of this verified release checkout instead.
           PACK_DIRECTORY="$RUNNER_TEMP/npm-release"
@@ -94,6 +100,18 @@ jobs:
           TARBALL="$PACK_DIRECTORY/cavi-ai-api-client-${PKG_VERSION}.tgz"
           if [ ! -f "$TARBALL" ]; then
             echo "::error::pnpm pack did not produce ${TARBALL}"
+            exit 1
+          fi
+          echo "tarball=$TARBALL" >> "$GITHUB_OUTPUT"
+
+      - name: Publish package
+        if: steps.npm-release.outputs.publish == 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          TARBALL: ${{ steps.npm-pack.outputs.tarball }}
+        run: |
+          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
+            echo "::error::NPM_TOKEN is required"
             exit 1
           fi
           npm publish "$TARBALL" --access public
