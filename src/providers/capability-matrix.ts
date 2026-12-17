@@ -22,6 +22,13 @@ const sse = Object.freeze({
   replay: false,
   cancellation: true,
 } as const);
+/** A local child process speaking JSON Lines; the process boundary is the trust boundary. */
+const stdio = Object.freeze({
+  kind: "stdio",
+  stability: "stable",
+  authenticated: false,
+  cancellation: true,
+} as const);
 const websocket = Object.freeze({
   kind: "websocket",
   stability: "stable",
@@ -59,6 +66,7 @@ export const RUNTIME_PROVIDER_CAPABILITY_MATRIX = Object.freeze({
   codex: row(projectRuntimeSurfaces(PROVIDER_CAPABILITIES.codex), { http, sse }),
   agy: row(projectRuntimeSurfaces(PROVIDER_CAPABILITIES.agy), { http, sse }),
   opencode: row(projectRuntimeSurfaces(PROVIDER_CAPABILITIES.opencode), { http, sse }),
+  pi: row(projectRuntimeSurfaces(PROVIDER_CAPABILITIES.pi), { stdio }),
   hermes: row(
     projectRuntimeSurfaces(PROVIDER_CAPABILITIES.hermes),
     { http, sse, websocket: experimentalWebsocket },

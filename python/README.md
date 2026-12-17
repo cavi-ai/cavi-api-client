@@ -1,8 +1,9 @@
 # CAVI API Client for Python
 
 Native async lifecycle clients for Claude Messages, Claude Managed Agents,
-Codex Responses, AGY, Hermes, OpenCode, and OpenClaw. Python 3.11+ is required.
+Codex Responses, AGY, Hermes, OpenCode, Pi, and OpenClaw. Python 3.11+ is required.
 Native clients connect directly to provider servers; Node and npm are unnecessary.
+Pi is the exception: its client runs the locally installed `pi` CLI.
 
 The Python distribution is named `cavi-api-client`, matching
 `@cavi-ai/api-client` on npm. Import the Python clients from `cavi_runtime`.
@@ -67,6 +68,26 @@ the latest agent version when the session is created.
 OpenCode closes by stopping active submissions and attempting session aborts
 before releasing its HTTP transport. Cancelling `close` does not cancel cleanup;
 call `close` again to wait for it.
+
+Version 0.23.0 adds the Pi coding agent. Each `start_run` launches one
+`pi --mode rpc` process in an absolute `cwd` and returns once Pi reports the
+run settled; the Pi session ID is the run ID. `get_run` reports `running` for an
+in-flight run and otherwise the remembered terminal status. `cancel_run` and
+`close` send Pi's `abort` to in-flight runs. Extension dialogs are declined.
+
+```python
+async with create_runtime_client(
+    "pi", cwd="/absolute/path/to/repository",
+    default_model="anthropic/claude-sonnet-4-5",
+    args=["--tools", "read,grep,find,ls"],
+) as client:
+    run = await client.start_run({"input": "Review the open TODOs"})
+```
+
+Pi options are `cwd`, `command` (default `pi`), `args`, `env` (merged over the
+parent environment), `default_model`, `session_dir` (default `--no-session`),
+`timeout`, `run_timeout`, `on_stderr`, and `max_response_bytes`. See the
+[Pi guide](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/pi.md).
 
 The optional `RuntimeClient.connect` bridge remains available for existing
 applications using a TypeScript adapter; only that mode requires Node.

@@ -874,6 +874,10 @@ def create_runtime_client(provider_kind: str, **options) -> NativeRuntimeClient:
         from .openclaw import OpenClawClient
 
         return OpenClawClient(**options)
+    if provider_kind == "pi":
+        from .pi import PiClient
+
+        return PiClient(**options)
     if provider_kind not in clients:
         raise failure("invalid_config", "configuration")
     return clients[provider_kind](**options)

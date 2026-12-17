@@ -12,7 +12,7 @@ Give your users a choice of agent without rebuilding the app around each backend
 [![Python SDK downloads per week](https://img.shields.io/pypi/dw/cavi-api-client?label=Python%20SDK%2Fweek)](https://pypi.org/project/cavi-api-client/)
 [![License](https://img.shields.io/github/license/cavi-ai/cavi-api-client?color=yellow)](LICENSE)
 
-Cavi API Client brings shared run, status and stream contracts to applications using multiple agent runtimes. Build your user experience around those contracts while adapters handle the backend's HTTP, SSE or WebSocket connection.
+Cavi API Client brings shared run, status and stream contracts to applications using multiple agent runtimes. Build your user experience around those contracts while adapters handle the backend's HTTP, SSE, WebSocket or local-process connection.
 
 ## Keep the app. Add the runtime
 
@@ -23,7 +23,7 @@ Your application consumes run IDs, statuses, text, token usage and stream events
 - **Batches you can collect.** Correlate requests by `customId` and handle each item's result.
 - **Features that match the backend.** Consult capabilities before offering runtime-specific tools; unsupported operations return structured gaps.
 
-Adapters cover Claude, Codex, AGY, OpenCode, Hermes and OpenClaw. Connect the runtimes and credentials your application uses; models, native tools and persistence stay with their providers. See [provider compatibility](docs/guides/provider-compatibility.md).
+Adapters cover Claude, Codex, AGY, OpenCode, Pi, Hermes and OpenClaw. Connect the runtimes and credentials your application uses; models, native tools and persistence stay with their providers. See [provider compatibility](docs/guides/provider-compatibility.md) and the [Pi coding agent guide](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/pi.md).
 
 ## What are you building?
 
@@ -84,7 +84,7 @@ Node.js 20 or later. The package is ESM, includes TypeScript declarations and ha
 pip install cavi-api-client
 ```
 
-Python 3.11 or later. Import the native client from `cavi_runtime`. HTTPX handles native connections; WebSocket providers have their own optional dependency.
+Python 3.11 or later. Import the native client from `cavi_runtime`. HTTPX handles native connections; WebSocket providers have their own optional dependency, and Pi runs the locally installed `pi` CLI.
 
 [Python SDK guide](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/api-client/source/pages/guides/python.md) ·
 [Runtime lifecycle and bounded polling](docs/guides/python-runtime.md)

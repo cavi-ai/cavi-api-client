@@ -9,8 +9,9 @@ resulting `CapabilityClient` into your run, stream, or batch functions.
 Those functions should accept application input, not provider credentials.
 
 This reference describes the selected documentation artifact. For the
-OpenCode v2 polling adapter, Hermes profile routing, Managed Agents observed
-completion, and OpenClaw normalization options, see the
+OpenCode v2 polling adapter, the Pi coding-agent adapter, Hermes profile
+routing, Managed Agents observed completion, and OpenClaw normalization options,
+see the
 [provider compatibility guide](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/provider-compatibility.md).
 That guide states the version requirements; the examples below retain existing defaults.
 

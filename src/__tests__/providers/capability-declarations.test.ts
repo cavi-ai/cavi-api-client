@@ -50,6 +50,11 @@ describe("single-source provider capabilities", () => {
     expect(declaredCapabilities("opencode")).toEqual(["runs", "streaming"]);
   });
 
+  it("declares Pi as a runs-and-streaming provider", () => {
+    expect(PROVIDER_CAPABILITIES.pi).toEqual({ runs: true, streaming: true });
+    expect(declaredCapabilities("pi")).toEqual(["runs", "streaming"]);
+  });
+
   // The matrix derives from PROVIDER_CAPABILITIES via projections, so the
   // round trip (matrix runtime ∪ control-plane modules) must reconstruct the
   // declaration EXACTLY — zero drift, for every provider, forever. Any failure
