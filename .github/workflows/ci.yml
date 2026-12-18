@@ -162,7 +162,7 @@ jobs:
   record-tested-tree:
     name: Record successful PR validation
     needs: [python, test]
-    if: github.event_name == 'pull_request'
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.python.result == 'success' && needs.test.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     continue-on-error: true
