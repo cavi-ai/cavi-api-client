@@ -11,13 +11,10 @@
   "sideEffects": false,
   "license": "MIT",
   "author": "CAVI AI",
-  "homepage": "https://github.com/cavi-ai/cavi-api-client#readme",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/cavi-ai/cavi-api-client.git"
-  },
+  "homepage": "https://cavi-ai.xyz/products/api-client/",
   "bugs": {
-    "url": "https://github.com/cavi-ai/cavi-api-client/issues"
+    "url": "https://cavi-ai.xyz/about/",
+    "email": "zigzagzig@agentmail.to"
   },
   "keywords": [
     "api-client",
@@ -74,8 +71,6 @@
     "MIGRATION.md",
     "docs/api-client/CONSUMER.md",
     "docs/api-client/v0.20.0/**",
-    "docs/assets",
-    "docs/brand/logo-wordmark.png",
     "docs/cavi-team-manifest.example.ts",
     "docs/team-manifest.consumer.template.ts",
     "docs/team-manifest.md",

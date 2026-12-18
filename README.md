@@ -1,16 +1,16 @@
 <h1 align="center">
-  <img src="docs/brand/logo-wordmark.png" alt="@cavi-ai/api-client" width="440">
+  <img src="https://cavi-ai.xyz/docs-assets/cavi-api-client/01a3720d9832dc417688d3f88320cb8298480226/docs/brand/logo-wordmark.png" alt="@cavi-ai/api-client" width="440">
 </h1>
 
 Give your users a choice of agent without rebuilding the app around each backend.
 
-![More agents. Less rewiring. One app. A choice of agents.](docs/assets/api-client-hero.png)
+![More agents. Less rewiring. One app. A choice of agents.](https://cavi-ai.xyz/docs-assets/cavi-api-client/01a3720d9832dc417688d3f88320cb8298480226/docs/assets/api-client-hero.png)
 
 [![npm](https://img.shields.io/npm/v/@cavi-ai/api-client)](https://www.npmjs.com/package/@cavi-ai/api-client)
 [![TypeScript SDK downloads per week](https://img.shields.io/npm/dw/@cavi-ai/api-client?label=TypeScript%20SDK%2Fweek)](https://www.npmjs.com/package/@cavi-ai/api-client)
 [![PyPI](https://img.shields.io/pypi/v/cavi-api-client)](https://pypi.org/project/cavi-api-client/)
 [![Python SDK downloads per week](https://img.shields.io/pypi/dw/cavi-api-client?label=Python%20SDK%2Fweek)](https://pypi.org/project/cavi-api-client/)
-[![License](https://img.shields.io/github/license/cavi-ai/cavi-api-client?color=yellow)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 Cavi API Client brings shared run, status and stream contracts to applications using multiple agent runtimes. Build your user experience around those contracts while adapters handle the backend's HTTP, SSE, WebSocket or local-process connection.
 
@@ -37,20 +37,20 @@ Adapters cover Claude, Codex, AGY, OpenCode, Pi, Hermes and OpenClaw. Connect th
 ## Start with your workflow
 
 1. Install the [TypeScript or Python SDK](#typescript-and-python-sdks).
-2. [Configure the runtime you want to use](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/api-client/source/pages/guides/providers.md).
-3. Follow the [first-response guide](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/api-client/source/pages/introduction/quickstart.md), then add the workflow your application needs.
+2. [Configure the runtime you want to use](https://cavi-ai.xyz/docs/api-client/guides/providers/).
+3. Follow the [first-response guide](https://cavi-ai.xyz/docs/api-client/introduction/quickstart/), then add the workflow your application needs.
 
 Keep credentials in your server configuration. Reuse a client within its credential/configuration scope and dispose of it when its owner shuts down.
 
 ## Runs, streams and background jobs
 
-- [Streaming](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/api-client/source/pages/guides/streaming.md): render progress and handle terminal events.
-- [Background requests](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/api-client/source/pages/guides/requests.md): retain run identity and bound local waits.
-- [Owned background runs](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/owned-background-runs.md): authorize retrieval and explicit cancellation in your application.
-- [Batches](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/api-client/source/pages/guides/batching.md): submit work and collect per-item results.
-- [Run results](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/guides/run-results.md): turn completed work into a usable answer with completion helpers.
-- [Errors](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/api-client/source/pages/guides/errors.md): handle structured gaps and typed execution failures.
-- [HTTP integration](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/api-client/source/pages/guides/http.md): expose the workflow through an application endpoint.
+- [Streaming](https://cavi-ai.xyz/docs/api-client/guides/streaming/): render progress and handle terminal events.
+- [Background requests](https://cavi-ai.xyz/docs/api-client/guides/requests/): retain run identity and bound local waits.
+- Owned background runs: authorize retrieval and explicit cancellation in your application.
+- [Batches](https://cavi-ai.xyz/docs/api-client/guides/batching/): submit work and collect per-item results.
+- Run results: turn completed work into a usable answer with completion helpers.
+- [Errors](https://cavi-ai.xyz/docs/api-client/guides/errors/): handle structured gaps and typed execution failures.
+- [HTTP integration](https://cavi-ai.xyz/docs/api-client/guides/http/): expose the workflow through an application endpoint.
 
 Prefer `createApiClient` for TypeScript applications. Its `CapabilityClient` returns `CapabilityResult<T>`. Adapter authors can use the raw `RuntimeClient` contract.
 
@@ -75,8 +75,8 @@ npm install @cavi-ai/api-client
 
 Node.js 20 or later. The package is ESM, includes TypeScript declarations and has no runtime dependencies. React integration is optional.
 
-[TypeScript quickstart](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/api-client/source/pages/introduction/quickstart.md) ·
-[Provider setup](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/api-client/source/pages/guides/providers.md)
+[TypeScript quickstart](https://cavi-ai.xyz/docs/api-client/introduction/quickstart/) ·
+[Provider setup](https://cavi-ai.xyz/docs/api-client/guides/providers/)
 
 ### Python
 
@@ -86,7 +86,7 @@ pip install cavi-api-client
 
 Python 3.11 or later. Import the native client from `cavi_runtime`. HTTPX handles native connections; WebSocket providers have their own optional dependency, and Pi runs the locally installed `pi` CLI.
 
-[Python SDK guide](https://github.com/cavi-ai/cavi-api-client/blob/main/docs/api-client/source/pages/guides/python.md) ·
+[Python SDK guide](https://cavi-ai.xyz/docs/api-client/guides/python/) ·
 [Runtime lifecycle and bounded polling](docs/guides/python-runtime.md)
 
 ## License

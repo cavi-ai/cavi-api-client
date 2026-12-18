@@ -66,7 +66,7 @@ timeout should request cancellation.
 
 Older releases normalize the response's `output_text` field without flattening
 native `output` items. A completed response can have no normalized text. Check the
-[repository changelog](https://github.com/cavi-ai/cavi-api-client/blob/main/CHANGELOG.md)
+[repository changelog](https://git.cavi-ai.xyz/cavi-ai/cavi-api-client/src/branch/main/CHANGELOG.md)
 before relying on it.
 
 [Codex operations](../operations/providers/codex.md)

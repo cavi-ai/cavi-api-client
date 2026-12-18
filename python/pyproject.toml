@@ -15,7 +15,9 @@ dependencies = ["httpx>=0.28,<1"]
 openclaw = ["websockets>=15,<18"]
 
 [project.urls]
-Repository = "https://github.com/cavi-ai/cavi-api-client"
+Homepage = "https://cavi-ai.xyz/products/api-client/"
+Documentation = "https://cavi-ai.xyz/docs/api-client/guides/python/"
+Issues = "https://cavi-ai.xyz/about/"
 
 [tool.setuptools.packages.find]
 where = ["."]

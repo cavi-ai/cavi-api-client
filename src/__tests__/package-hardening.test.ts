@@ -1488,21 +1488,14 @@ describe("package hardening", () => {
     expect(missing, "consumer-imported symbols no longer exported").toEqual([]);
   });
 
-  it("ships the README's relative images and no other brand files", () => {
+  it("loads README images from absolute URLs and ships no image files", () => {
     const packageJson = JSON.parse(read(PACKAGE_JSON)) as { files: string[] };
-    const readmeImages = [...read(path.join(PACKAGE_ROOT, "README.md")).matchAll(/<img\s[^>]*src="([^"]+)"/gu)]
-      .map((match) => match[1]!)
-      .filter((src) => !/^[a-z]+:/iu.test(src));
+    const readmeImages = [...read(path.join(PACKAGE_ROOT, "README.md"))
+      .matchAll(/<img\s[^>]*src="([^"]+)"|!\[[^\]]*\]\(([^)\s]+)\)/gu)]
+      .map((match) => (match[1] ?? match[2])!);
     expect(readmeImages.length).toBeGreaterThan(0);
-    for (const image of readmeImages) {
-      expect(existsSync(path.join(PACKAGE_ROOT, image)), image).toBe(true);
-      expect(
-        packageJson.files.some((entry) => image === entry || image.startsWith(`${entry}/`)),
-        `${image} is not in package.json files`,
-      ).toBe(true);
-    }
-    const brandEntries = packageJson.files.filter((entry) => entry.startsWith("docs/brand"));
-    expect(brandEntries.every((entry) => readmeImages.includes(entry)), brandEntries.join(", ")).toBe(true);
+    for (const image of readmeImages) expect(image, image).toMatch(/^https:\/\//u);
+    expect(packageJson.files.filter((entry) => /^docs\/(?:assets|brand)\b/u.test(entry))).toEqual([]);
   });
 
   it("builds only canonical and compat folders", () => {
