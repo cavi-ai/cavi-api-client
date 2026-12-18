@@ -31,6 +31,7 @@ describe("public surface — dropped symbols still reachable via subpaths", () =
     const codex = await import("../providers/codex/index");
     const agy = await import("../providers/agy/index");
     const opencode = await import("../providers/opencode/index");
+    const pi = await import("../providers/pi/index");
     expect(hermes.HERMES_PROVIDER_MODULE).toBeDefined();
     expect(openclaw.OPENCLAW_PROVIDER_MODULE).toBeDefined();
     expect(claude.createClaudeProviderModule).toBeDefined();
@@ -40,6 +41,9 @@ describe("public surface — dropped symbols still reachable via subpaths", () =
     expect(opencode.OpenCodeApiClient).toBeDefined();
     expect(opencode.createOpenCodeProviderModule).toBeTypeOf("function");
     expect(opencode.OPENCODE_RUNTIME_SUPPORT).toEqual({ runs: true, streaming: true });
+    expect(pi.PiRpcClient).toBeDefined();
+    expect(pi.createPiProviderModule).toBeTypeOf("function");
+    expect(pi.PI_RUNTIME_SUPPORT).toEqual({ runs: true, streaming: true });
   });
 
   it("narrow provider entries expose only focused runtime surfaces", async () => {

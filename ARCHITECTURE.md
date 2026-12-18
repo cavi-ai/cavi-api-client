@@ -11,7 +11,7 @@ product extension, or UI framework needs custom behavior behind the boundary.
 src/index.ts
   -> core/
   -> contracts/
-  -> providers/hermes | providers/openclaw | providers/claude | providers/codex | providers/agy | providers/opencode
+  -> providers/hermes | providers/openclaw | providers/claude | providers/codex | providers/agy | providers/opencode | providers/pi
   -> extensions/cavi
   -> frameworks/react
 ```
@@ -26,8 +26,10 @@ src/index.ts
 - `providers/*` adapt a concrete backend to the shared client interfaces. Gateway
   providers (Hermes, OpenClaw) implement `GatewayApiClient`; runtime-only providers
   (Claude / Anthropic, Codex / OpenAI Responses, AGY / Antigravity,
-  OpenCode) implement `RuntimeClient`. AGY connects to compatible HTTP
-  orchestration services; the adapter does not launch the native CLI or SDK. They
+  OpenCode, Pi) implement `RuntimeClient`. AGY connects to compatible HTTP
+  orchestration services; the adapter does not launch the native CLI or SDK.
+  Pi is the exception: it launches the local `pi --mode rpc` process over the
+  Node-only stdio transport, so its entry is Node.js only. They
   may customize endpoint maps, headers, auth scheme, default surfaces, and
   transport method mapping, but they reuse the core transports and error handling.
 - `extensions/cavi/` owns CAVI-specific product adapters, plugin contracts,
@@ -49,8 +51,8 @@ src/index.ts
 ## Provider Model
 
 The independent Python package provides native async lifecycle clients for all
-seven runtime providers. HTTP providers use HTTPX; OpenClaw uses an optional
-WebSocket dependency. Explicit configuration owns credentials and server
+eight runtime providers. HTTP providers use HTTPX; OpenClaw uses an optional
+WebSocket dependency; Pi owns an asyncio subprocess per run. Explicit configuration owns credentials and server
 addresses. Routes live in `python/cavi_runtime/paths.py`; shared fixtures check
 Claude, Codex, and AGY mappings against TypeScript adapters.
 
@@ -111,10 +113,12 @@ authoritative, the static table is the conservative fallback.
 Consumers build one client and choose a provider through a runtime-owned registry.
 `createGatewayProviderRegistry` holds gateway providers; the generic
 `createRuntimeProviderRegistry` also accepts runtime-only modules. Built-in
-modules live under `src/providers/{hermes,openclaw,claude,codex,agy,opencode}`;
+modules live under `src/providers/{hermes,openclaw,claude,codex,agy,opencode,pi}`;
 host applications can supply their own `RuntimeProviderModule` /
 `GatewayProviderModule`. OpenCode is explicitly registered from
 `@cavi-ai/api-client/providers/opencode`; there is no default OpenCode module.
+Pi is likewise registered explicitly from `@cavi-ai/api-client/providers/pi`
+with a required absolute `cwd`.
 A provider
 authenticates through an `auth.resolveHeaders` credential scheme (bearer, cookie,
 or api-key) instead of the core hardcoding a token.
@@ -183,7 +187,12 @@ best-effort cleanup. The separate `OpenCodeV2ApiClient` and
 `createOpenCodeV2ProviderModule` use location-scoped v2 sessions, prompt admission,
 explicit session outcomes, bounded message pagination, and interrupts. They
 advertise polling only. Both clients reuse the authenticated HTTP transport;
-v2 does not invoke legacy health checks or lifecycle routes.
+v2 does not invoke legacy health checks or lifecycle routes. Pi
+(`providers/pi`, verified against Pi `1.7.0`) supports `runs` and `streaming`
+over Pi's JSON Lines RPC mode. Each run owns one child process: `get_state`
+supplies the session ID used as the run ID, one `prompt` starts the run, and
+`agent_settled` ends it before the process is closed. `getRun`/`cancelRun` are
+sync-store, with `abort` for in-flight runs; extension dialogs are declined.
 Each ships a `RuntimeClient` + provider module and passes
 the shared conformance kit. CAVI Control
 and plugin/operator behavior belongs in `extensions/cavi`. Keeping these planes
@@ -373,6 +382,7 @@ API route literals are centralized:
 | Claude provider routes | `src/providers/claude/paths.ts` |
 | Codex provider routes | `src/providers/codex/paths.ts` |
 | OpenCode provider routes | `src/providers/opencode/paths.ts` |
+| Pi RPC protocol (no HTTP routes) | `src/providers/pi/protocol.ts` |
 | OpenClaw provider manifest | `src/providers/openclaw/manifest.ts` |
 
 Clients, adapters, React hooks, and provider modules should import path constants
