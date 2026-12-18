@@ -5,8 +5,8 @@ source without copying runtime state, logs, credentials, user paths, prompts, or
 identities. All fixtures were transcribed and sanitized from upstream commit
 `de1950c24b214d0127dc72eeb73fdcd90d841d14`.
 
-`api-server/` pins the live-confirmed aiohttp API Server shapes used by
-Martavis. `dashboard/` is the separately configured FastAPI/TUI service; its
+`api-server/` pins the live-confirmed aiohttp API Server shapes.
+`dashboard/` is the separately configured FastAPI/TUI service; its
 REST and JSON-RPC WebSocket fixtures are never API Server defaults.
 
 | Fixture | Upstream source | Commit | Sanitization |
