@@ -107,7 +107,7 @@ describe("runtime-control consumer snapshot producer", { timeout: GIT_BUNDLE_TIM
   it("fails closed when included source contains an absolute workstation path", () => {
     const source = sourceFixture();
     const output = temporaryDirectory();
-    writeFileSync(path.join(source, "private-path.txt"), "/Volumes/MIRZA/private/source\n");
+    writeFileSync(path.join(source, "private-path.txt"), "/Volumes/Data/private/source\n");
 
     expect(() => buildConsumerSnapshot({
       label: "cc-mobile",
@@ -120,11 +120,11 @@ describe("runtime-control consumer snapshot producer", { timeout: GIT_BUNDLE_TIM
 
   it("allows pre-existing workstation paths and the explicitly approved final RC path", () => {
     const source = sourceFixture();
-    writeFileSync(path.join(source, "legacy.md"), "existing /Volumes/MIRZA/legacy/path\n");
+    writeFileSync(path.join(source, "legacy.md"), "existing /Volumes/Data/legacy/path\n");
     git(source, ["add", "legacy.md"]);
     git(source, ["commit", "-q", "-m", "legacy path"]);
-    writeFileSync(path.join(source, "legacy.md"), "existing /Volumes/MIRZA/legacy/path\nchanged\n");
-    const approved = "/Volumes/MIRZA/workspace/CAVI/packages/cavi-api-client/.artifacts/final.tgz";
+    writeFileSync(path.join(source, "legacy.md"), "existing /Volumes/Data/legacy/path\nchanged\n");
+    const approved = "/Volumes/Data/workspace/CAVI/packages/cavi-api-client/.artifacts/final.tgz";
     writeFileSync(path.join(source, "package.json"), JSON.stringify({ dependencies: { client: `file:${approved}` } }));
 
     const result = buildConsumerSnapshot({

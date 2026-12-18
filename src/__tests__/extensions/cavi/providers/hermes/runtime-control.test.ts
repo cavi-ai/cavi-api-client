@@ -70,7 +70,7 @@ describe("createHermesRuntimeControlClient", () => {
       return new Response(JSON.stringify(payloads[path]), { status: 200, headers: { "content-type": "application/json" } });
     });
     const client = await createHermesRuntimeControlClient({
-      baseUrl: "https://martavis.example", token: "api-server-key", fetch,
+      baseUrl: "https://gateway.example", token: "api-server-key", fetch,
     });
 
     await expect(client.models.listModels()).resolves.toMatchObject({ data: [{ id: "hermes-live", providerId: "hermes", availability: "available" }] });
