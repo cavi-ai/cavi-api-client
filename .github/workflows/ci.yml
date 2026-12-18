@@ -15,8 +15,62 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  pr-evidence:
+    name: Check prior PR validation
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      tested: ${{ steps.tree.outputs.tested }}
+    steps:
+      - name: Find a successful run for the merged PR
+        id: run
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null and .base.ref == "main")][0]')
+          head=$(jq -r '.head.sha // empty' <<< "$pr")
+          branch=$(jq -r '.head.ref // empty' <<< "$pr")
+          repository=$(jq -r '.head.repo.full_name // empty' <<< "$pr")
+          [[ -n "$head" && -n "$branch" && -n "$repository" ]] || exit 0
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=pull_request&status=success&head_sha=$head" \
+            | jq -r --arg branch "$branch" --arg repo "$repository" \
+              '[.workflow_runs[] | select(.head_branch == $branch and .head_repository.full_name == $repo)][0].id // empty')
+          echo "id=$run_id" >> "$GITHUB_OUTPUT"
+      - name: Download the tested tree
+        id: evidence
+        if: steps.run.outputs.id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.run.outputs.id }}
+          name: tested-source-tree
+          path: pr-evidence
+      - name: Compare the tested and landed trees
+        id: tree
+        if: steps.evidence.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          landed=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq '.tree.sha')
+          tested=$(cat pr-evidence/tested-source-tree.txt)
+          if [[ "$landed" =~ ^[0-9a-f]{40}$ && "$tested" == "$landed" ]]; then
+            echo 'tested=true' >> "$GITHUB_OUTPUT"
+          fi
+
   python:
     name: Python ${{ matrix.python-version }}
+    needs: pr-evidence
+    if: ${{ !failure() && !cancelled() && needs.pr-evidence.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -38,6 +92,8 @@ jobs:
 
   test:
     name: Node ${{ matrix.node-version }}
+    needs: pr-evidence
+    if: ${{ !failure() && !cancelled() && needs.pr-evidence.outputs.tested != 'true' }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -102,3 +158,24 @@ jobs:
 
       - name: Validate package tarball
         run: pnpm pack --dry-run
+
+  record-tested-tree:
+    name: Record successful PR validation
+    needs: [python, test]
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - run: git rev-parse 'HEAD^{tree}' > tested-source-tree.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tested-source-tree
+          path: tested-source-tree.txt
+          retention-days: 14
+          if-no-files-found: error
+          overwrite: true
