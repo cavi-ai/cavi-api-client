@@ -9,6 +9,10 @@ Version 0.21.0 includes OpenCode `api_version=2` and Managed Agents
 [provider compatibility guide](provider-compatibility.md) for their supported
 operations and completion rules.
 
+Version 0.23.0 adds `create_runtime_client("pi", cwd=...)` for the Pi coding
+agent. It launches the locally installed `pi` CLI in RPC mode for each run
+instead of connecting over HTTP; see the [Pi guide](pi.md).
+
 Applications owning TypeScript adapters can use the
 [optional runtime bridge](python-runtime-bridge.md), which requires Node 20+.
 

@@ -61,7 +61,7 @@ Partial text does not change a failed or incomplete run into a successful one.
 
 The checked-in reference describes the pinned 0.20.0 source snapshot. Published
 release documentation is built from the exact npm artifact. Check the
-[changelog](CHANGELOG.md#0220---2026-10-21) before upgrading.
+[changelog](CHANGELOG.md#0230---2026-12-01) before upgrading.
 
 ## HTTP integration
 
@@ -77,6 +77,15 @@ Use the [HTTP integration guide](docs/api-client/source/pages/guides/http.md)
 for response ownership, deadlines, cancellation, typed errors, credentials,
 Fetch controls, and runnable packed-package tests. Check the changelog for
 behavior changes before using the guide with an older package.
+
+## Pi coding agent (0.23.0)
+
+Version 0.23.0 adds `PiRpcClient` and `createPiProviderModule` on the
+Node.js-only `@cavi-ai/api-client/providers/pi` entry, plus native Python
+`create_runtime_client("pi", cwd=...)`. The adapter drives Pi's JSON Lines RPC
+mode (`pi --mode rpc`) with one owned child process per run; it has no HTTP
+routes. TypeScript declares `runs` and `streaming`; lifecycle is sync-store with
+`abort` for in-flight runs. See the [Pi guide](docs/guides/pi.md).
 
 ## Python runtime access (0.21.0)
 

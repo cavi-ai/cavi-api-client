@@ -31,7 +31,8 @@ jobs:
     if: ${{ github.event_name == 'release' }}
     permissions:
       contents: read
-    runs-on: linux-x64
+      id-token: write
+    runs-on: ubuntu-latest
     env:
       HUSKY: 0
     steps:
@@ -64,8 +65,17 @@ jobs:
       - name: Verify package
         run: pnpm run verify
 
-      - name: Check npm release
-        id: npm-release
+      # Trusted publishing (OIDC): no NPM_TOKEN. The npm CLI (>= 11.5.1) exchanges
+      # the GitHub OIDC token (id-token: write above) for a short-lived npm
+      # credential and attaches provenance automatically. Node 22 ships npm 10.x,
+      # which predates trusted publishing, so upgrade npm first. (pnpm signs
+      # provenance but does not perform the registry OIDC token exchange.)
+      # Pin to npm 11.x: `npm@latest` is 12.0.0, whose `--provenance` path crashes
+      # with `Cannot find module 'sigstore'`. 11.x supports trusted publishing and
+      # has working provenance.
+      # Requires a Trusted Publisher configured for @cavi-ai/api-client on
+      # npmjs.com pointing at this repo + workflow file (publish.yml).
+      - name: Publish package
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
@@ -80,18 +90,8 @@ jobs:
           fi
           if npm view "@cavi-ai/api-client@${PKG_VERSION}" version >/dev/null 2>&1; then
             echo "::notice::@cavi-ai/api-client@${PKG_VERSION} is already published — skipping publish (idempotent)."
-            echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "publish=true" >> "$GITHUB_OUTPUT"
-          echo "version=$PKG_VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Pack release package
-        id: npm-pack
-        if: steps.npm-release.outputs.publish == 'true'
-        env:
-          PKG_VERSION: ${{ steps.npm-release.outputs.version }}
-        run: |
           # The stable documentation pin is an older reference artifact. Publish
           # a fresh pack of this verified release checkout instead.
           PACK_DIRECTORY="$RUNNER_TEMP/npm-release"
@@ -102,19 +102,9 @@ jobs:
             echo "::error::pnpm pack did not produce ${TARBALL}"
             exit 1
           fi
-          echo "tarball=$TARBALL" >> "$GITHUB_OUTPUT"
-
-      - name: Publish package
-        if: steps.npm-release.outputs.publish == 'true'
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          TARBALL: ${{ steps.npm-pack.outputs.tarball }}
-        run: |
-          if [ -z "${NODE_AUTH_TOKEN:-}" ]; then
-            echo "::error::NPM_TOKEN is required"
-            exit 1
-          fi
-          npm publish "$TARBALL" --access public
+          npm install -g npm@11
+          npm --version
+          npm publish "$TARBALL" --access public --provenance
 
   docs:
     name: Publish npm-derived documentation

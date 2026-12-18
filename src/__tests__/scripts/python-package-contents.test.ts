@@ -25,7 +25,7 @@ it("packs Python sources and typing without interpreter bytecode", () => {
       encoding: "utf8",
     }).trim().split("\n");
     expect(files.filter((name) => /__pycache__|\.py[cod]$/u.test(name))).toEqual([]);
-    for (const name of ["__init__.py", "__init__.pyi", "native.py", "openclaw.py", "opencode.py", "py.typed"]) {
+    for (const name of ["__init__.py", "__init__.pyi", "native.py", "openclaw.py", "opencode.py", "pi.py", "py.typed"]) {
       expect(files).toContain(`package/python/cavi_runtime/${name}`);
     }
   } finally {

@@ -15,18 +15,14 @@ jobs:
   build:
     name: Validate Python distributions
     if: ${{ !github.event.release.prerelease }}
-    runs-on: linux-x64
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-      - name: Setup uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: false
       - name: Setup Python
-        run: |
-          uv venv --seed --python 3.11 "$RUNNER_TEMP/venv"
-          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
       - name: Check release identity
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
@@ -51,7 +47,7 @@ jobs:
       - name: Check distribution metadata
         run: python -m twine check --strict python-dist/*
       - name: Save verified distributions
-        uses: forgejo/upload-artifact@cb8afe72b42edc798abfb8fcb556cf660d894245 # v5
+        uses: actions/upload-artifact@v4
         with:
           name: python-distributions
           path: python-dist/*
@@ -60,25 +56,19 @@ jobs:
   publish:
     name: Publish to PyPI
     needs: build
-    runs-on: linux-x64
-    permissions: {}
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/cavi-api-client/
+    permissions:
+      id-token: write
     steps:
       - name: Retrieve verified distributions
-        uses: forgejo/download-artifact@1314311ddb542af343a82d478ac786ceada4143a # v5
+        uses: actions/download-artifact@v4
         with:
           name: python-distributions
           path: python-dist
-      - name: Setup uv
-        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        with:
-          enable-cache: false
       - name: Publish distributions
-        env:
-          UV_PUBLISH_TOKEN: ${{ secrets.PYPI_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [[ -z "${UV_PUBLISH_TOKEN:-}" ]]; then
-            echo "::error::PYPI_TOKEN is required"
-            exit 1
-          fi
-          uv publish --trusted-publishing never python-dist/*
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python-dist/
