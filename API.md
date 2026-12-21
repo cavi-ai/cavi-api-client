@@ -49,6 +49,16 @@ transport calls and built path helpers. Gateway and CAVI pages retain static
 prefix checks. These checks do not validate query parameters, wire schemas,
 or live backend compatibility.
 
+## Runtime lifecycle
+
+`createApiClient(...).dispose()` awaits provider-owned teardown when its runtime
+implements the optional `RuntimeClient.dispose()` hook. Pi uses the hook to stop
+in-flight work and wait for its child processes to exit.
+
+`refreshCapabilities()` supersedes outstanding capability reads. Earlier
+resolutions cannot replace the refreshed support map or manifest.
+`waitForRun` raises `ProtocolMismatch` when retrieval returns a different run ID.
+
 ## Codex normalization (0.19.0)
 
 Version 0.19.0 preserves an explicit string `output_text`, including an

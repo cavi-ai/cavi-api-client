@@ -427,6 +427,17 @@ export function createApiClient(
 
   const wiring = autoWire(kind, options, runtime, openClawSocket);
   const resolver = options.resolver ?? wiring.resolver;
+  const disposeRuntime = runtime.dispose?.bind(runtime);
+  let disposal: Promise<void> | undefined;
+  const onDispose = disposeRuntime
+    ? () => (disposal ??= Promise.resolve().then(async () => {
+      try {
+        await wiring.onDispose?.();
+      } finally {
+        await disposeRuntime();
+      }
+    }))
+    : wiring.onDispose;
 
   return createCapabilityClient({
     providerKind: kind,
@@ -436,6 +447,6 @@ export function createApiClient(
     backends: { ...wiring.backends, ...options.backends },
     availableOn,
     ...(wiring.streamRunBridge ? { streamRunBridge: wiring.streamRunBridge } : {}),
-    ...(wiring.onDispose ? { onDispose: wiring.onDispose } : {}),
+    ...(onDispose ? { onDispose } : {}),
   });
 }

@@ -160,6 +160,7 @@ export class PiRpcClient implements RuntimeClient {
   private readonly runStore = new SynchronousRunStore();
   private readonly active = new Map<string, ActiveRun>();
   private readonly processes = new Set<PiRpcProcess>();
+  private readonly shutdowns = new WeakMap<PiRpcProcess, Promise<void>>();
   private disposed = false;
 
   constructor(options: PiRpcClientOptions) {
@@ -295,15 +296,21 @@ export class PiRpcClient implements RuntimeClient {
   }
 
   /** Abort the process's in-flight work (when still running), then close it. */
-  private async abortAndClose(child: PiRpcProcess, abort = true): Promise<void> {
-    try {
-      if (abort && child.failure === undefined) {
-        await child.request({ type: "abort" }, this.timeoutMs).catch(() => undefined);
+  private abortAndClose(child: PiRpcProcess, abort = true): Promise<void> {
+    const closing = this.shutdowns.get(child);
+    if (closing) return closing;
+    const shutdown = Promise.resolve().then(async () => {
+      try {
+        if (abort && child.failure === undefined) {
+          await child.request({ type: "abort" }, this.timeoutMs).catch(() => undefined);
+        }
+        await child.close();
+      } finally {
+        this.processes.delete(child);
       }
-      await child.close();
-    } finally {
-      this.processes.delete(child);
-    }
+    });
+    this.shutdowns.set(child, shutdown);
+    return shutdown;
   }
 
   /**
@@ -348,6 +355,7 @@ export class PiRpcClient implements RuntimeClient {
       const race = <T>(operation: Promise<T>): Promise<T> => Promise.race([operation, interrupted]);
 
       const state = await race(child.request({ type: "get_state" }, this.timeoutMs));
+      this.assertOpen();
       const id = parsePiSessionId(state.data);
       if (this.active.has(id)) {
         throw piProtocolError(`session ${id} is already in use by an active run of this client`);

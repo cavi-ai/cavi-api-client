@@ -2,6 +2,7 @@ import { combineAbortSignalsWithCleanup } from "../../core/sse/abort-signals.js"
 import { ApiClientError, ApiClientErrorCode } from "../../core/errors.js";
 import { BaseHttpApiClient } from "../../core/http/client.js";
 import { bearerCredentials } from "../../core/http/credentials.js";
+import { isHttpApiError } from "../../core/http/errors.js";
 import type { HttpApiClientOptions, HttpApiTransport } from "../../core/http/types.js";
 import type { RuntimeCapabilities } from "../../core/runtime/capabilities.js";
 import type { RuntimeClient } from "../../core/runtime/client.js";
@@ -41,6 +42,8 @@ import {
 } from "./stream.js";
 
 export { CODEX_API_BASE_URL, CODEX_API_ENDPOINTS, CODEX_DEFAULT_MODEL } from "./paths.js";
+
+const BATCH_CREATE_REJECTIONS = new Set([400, 401, 403, 413, 415, 422]);
 
 export type CodexApiClientOptions = {
   /** OpenAI API key. Keep this backend-owned; do not expose it to browsers/mobile clients. */
@@ -119,14 +122,28 @@ export class CodexApiClient extends BaseHttpApiClient implements RuntimeClient {
       buildCodexResponseBody(body, this.defaultModel, {}),
     );
     const inputFile = await this.files.uploadFile(jsonl, "batch");
-    const raw = await this.request<Record<string, unknown>>(CODEX_API_ENDPOINTS.batches, {
-      method: "POST",
-      body: {
-        input_file_id: inputFile.id,
-        endpoint: CODEX_API_ENDPOINTS.responses,
-        completion_window: "24h",
-      },
-    });
+    let raw: Record<string, unknown>;
+    try {
+      raw = await this.request<Record<string, unknown>>(CODEX_API_ENDPOINTS.batches, {
+        method: "POST",
+        body: {
+          input_file_id: inputFile.id,
+          endpoint: CODEX_API_ENDPOINTS.responses,
+          completion_window: "24h",
+        },
+      });
+    } catch (error) {
+      // A timeout or server failure may occur after the batch was committed.
+      if (isHttpApiError(error) && BATCH_CREATE_REJECTIONS.has(error.status) &&
+          typeof inputFile.id === "string" && inputFile.id) {
+        try {
+          await this.files.deleteFile(inputFile.id);
+        } catch {
+          // Keep the create error. The file client traces HTTP cleanup failures.
+        }
+      }
+      throw error;
+    }
     return mapOpenAIBatch(raw);
   }
 

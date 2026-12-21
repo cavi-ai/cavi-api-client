@@ -106,6 +106,11 @@ result-returning counterpart to the tiered contracts below, which still throw
 `EndpointNotFound`; the facade's only remaining throws are the envelope's
 carve-outs, authentication (401/403) and unknown-classified errors.
 
+The facade disposes the runtime instance it constructs when the runtime
+implements the optional disposal hook. Gateway wiring still owns shared
+transport teardown. Only the latest capability resolution may update the
+facade's support map and manifest.
+
 Capability declarations have one static source, `PROVIDER_CAPABILITIES`, which a
 runtime resolver may override per instance — the live gateway handshake is
 authoritative, the static table is the conservative fallback.
@@ -149,6 +154,8 @@ Codex also implements the batch surface (`supports.batch`) over the OpenAI Batch
 (JSONL upload → batch creation → poll → download), with results mapped to
 `RuntimeRunStatus` by `customId`; downloaded result JSONL is parsed strictly so
 malformed provider files fail with `invalid_json` instead of silently dropping rows.
+Definitive create rejections trigger deletion of the uploaded input file.
+An uncertain create outcome leaves the file available for reconciliation.
 Claude Messages, Codex, and AGY streams require an observed terminal event.
 Premature EOF reports a protocol error (`transport_protocol_error`); terminal
 events release the response reader and prevent later frames from changing the
@@ -425,8 +432,9 @@ contract. It owns sequential polling, local timers, and signal listeners; it
 returns the last observed state with an explicit stop reason and preserves
 retrieval gaps. It never submits, cancels, retries failed calls, or disposes.
 Local abort/deadline races safely observe a pending retrieval's eventual
-settlement without aborting the transport. Rejected client calls propagate
-unchanged. Keeping this helper in `contracts` avoids a core dependency on the
+settlement without aborting the transport. The helper checks the returned run ID
+before accepting an observation. Rejected client calls propagate unchanged.
+Keeping this helper in `contracts` avoids a core dependency on the
 application facade or its gap envelopes.
 
 ## Runtime Boundaries

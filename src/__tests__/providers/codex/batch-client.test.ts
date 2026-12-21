@@ -1,3 +1,6 @@
+import { once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vitest";
 import { ApiClientErrorCode } from "../../../core/errors";
 import { CodexApiClient } from "../../../providers/codex/client";
@@ -37,6 +40,60 @@ describe("CodexApiClient batch", () => {
     const upload = fetchImpl.calls.find((c) => c.url.endsWith("/v1/files"))!;
     expect((upload.init!.body as FormData).get("purpose")).toBe("batch");
     expect(status).toMatchObject({ batch_id: "batch_1", status: "in_progress", resultsAvailable: false });
+  });
+
+  it.each([
+    { createStatus: 400, deleteStatus: 200 },
+    { createStatus: 422, deleteStatus: 500 },
+    { createStatus: 503, deleteStatus: null },
+    { createStatus: null, deleteStatus: null },
+  ])("cleans up only a definitively rejected submission ($createStatus, cleanup $deleteStatus)", async ({
+    createStatus,
+    deleteStatus,
+  }) => {
+    const requests: string[] = [];
+    const server = createServer((request, response) => {
+      const operation = `${request.method} ${request.url}`;
+      requests.push(operation);
+      request.resume();
+      response.setHeader("content-type", "application/json");
+      if (operation === "POST /v1/files") {
+        response.end('{"id":"file-owned"}');
+      } else if (operation === "POST /v1/batches") {
+        if (createStatus !== null) response.writeHead(createStatus).end('{"error":"creation failed"}');
+      } else if (operation === "DELETE /v1/files/file-owned" && deleteStatus !== null) {
+        response.writeHead(deleteStatus).end("{}");
+      } else {
+        response.writeHead(404).end("{}");
+      }
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      const { port } = server.address() as AddressInfo;
+      const trace: Array<{ method: string; ok: boolean }> = [];
+      const client = new CodexApiClient({
+        apiKey: "test-key",
+        baseUrl: `http://127.0.0.1:${port}`,
+        defaultTimeoutMs: createStatus === null ? 400 : 2_000,
+        onTrace: ({ method, ok }) => trace.push({ method, ok }),
+      });
+
+      await expect(client.submitBatch([{ customId: "a", body: { input: "hello" } }])).rejects.toMatchObject({
+        code: ApiClientErrorCode.HttpRequestFailed,
+        method: "POST",
+        path: "/v1/batches",
+        status: createStatus ?? 0,
+      });
+      expect(requests).toEqual([
+        "POST /v1/files", "POST /v1/batches",
+        ...(deleteStatus === null ? [] : ["DELETE /v1/files/file-owned"]),
+      ]);
+      if (deleteStatus === 500) expect(trace).toContainEqual({ method: "DELETE", ok: false });
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 
   it("getBatch and cancelBatch map the batch", async () => {

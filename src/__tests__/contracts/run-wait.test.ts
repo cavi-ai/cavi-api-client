@@ -40,6 +40,18 @@ describe("waitForRun", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("rejects an observation for a different run", async () => {
+    const getRun = async () => live({ run_id: "run-2", status: "completed", output: "Another answer" });
+    const pending = contracts.waitForRun({ getRun }, initial, { pollIntervalMs: 10 });
+    const rejected = expect(pending).rejects.toMatchObject({
+      code: root.ApiClientErrorCode.ProtocolMismatch,
+      message: "getRun returned a different run ID than requested",
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    await rejected;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("returns the latest observation at the poll limit without cancelling or resubmitting", async () => {
     const latest = Object.freeze({ run_id: "run-1", status: "running", output: "Partial" });
     const client = { getRun: vi.fn().mockResolvedValue(live(latest)), cancelRun: vi.fn(), startRun: vi.fn(), dispose: vi.fn() };

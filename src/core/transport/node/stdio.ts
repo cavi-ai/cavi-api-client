@@ -13,6 +13,8 @@ export type StdioTransportOptions = Readonly<{
   stderr?: "ignore" | "inherit" | ((chunk: Uint8Array) => void);
   signal?: AbortSignal;
   spawnImpl?: StdioSpawn;
+  /** Wait for child termination when explicitly closing the channel. */
+  waitForExitOnClose?: boolean;
 }>;
 
 export interface StdioChildLike {
@@ -80,6 +82,13 @@ export function createStdioTransport(
   let terminal = false;
   let closeError: unknown;
   let resourcesClosed = false;
+  let childExited = false;
+  let resolveExit!: () => void;
+  const childExit = new Promise<void>((resolve) => { resolveExit = resolve; });
+  const recordExit = (): void => {
+    childExited = true;
+    resolveExit();
+  };
   let resolveClosed!: () => void;
   let rejectClosed!: (error: unknown) => void;
   const closed = new Promise<void>((resolve, reject) => {
@@ -136,8 +145,12 @@ export function createStdioTransport(
   } else if (child.stderr && options.stderr === "inherit") {
     child.stderr.on("data", (chunk) => { process.stderr.write(chunk); });
   }
-  child.once("error", () => finish(error("stdio process failed", "close")));
+  child.once("error", () => {
+    recordExit();
+    finish(error("stdio process failed", "close"));
+  });
   child.once("exit", (...values) => {
+    recordExit();
     const code = typeof values[0] === "number" ? values[0] : undefined;
     const signal = typeof values[1] === "string" ? values[1] : undefined;
     if (terminal) return;
@@ -146,6 +159,25 @@ export function createStdioTransport(
   });
   if (options.signal?.aborted) onAbort();
   else options.signal?.addEventListener("abort", onAbort, { once: true });
+
+  let childShutdown: Promise<void> | undefined;
+  function awaitChildExit(): Promise<void> {
+    if (childExited) return childExit;
+    childShutdown ??= new Promise<void>((resolve, reject) => {
+      const force = setTimeout(() => {
+        try { child.kill("SIGKILL"); } catch { /* The child may already have exited. */ }
+      }, 1_000);
+      const deadline = setTimeout(() => {
+        reject(error("stdio process did not exit after termination", "close"));
+      }, 2_000);
+      void childExit.then(() => {
+        clearTimeout(force);
+        clearTimeout(deadline);
+        resolve();
+      });
+    });
+    return childShutdown;
+  }
 
   return {
     closed,
@@ -194,6 +226,9 @@ export function createStdioTransport(
       closeListeners.add(listener);
       return () => closeListeners.delete(listener);
     },
-    async close() { finish(undefined, true); },
+    async close() {
+      finish(undefined, true);
+      if (options.waitForExitOnClose) await awaitChildExit();
+    },
   };
 }

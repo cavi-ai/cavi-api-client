@@ -112,6 +112,7 @@ export class PiRpcProcess {
       // Always drain stderr so a chatty child can never block on a full pipe.
       stderr: options.onStderr ?? (() => undefined),
       spawnImpl: guardedSpawn(options.spawnImpl),
+      waitForExitOnClose: true,
     });
     this.transport.subscribe((chunk) => this.receive(chunk));
     this.transport.subscribeClose((error) => this.end(exitError(error)));
@@ -175,11 +176,7 @@ export class PiRpcProcess {
         code: ApiClientErrorCode.Aborted,
       }));
     }
-    try {
-      await this.transport.close();
-    } catch {
-      // Closing an already-exited child is best effort.
-    }
+    await this.transport.close();
   }
 
   private receive(chunk: Uint8Array): void {

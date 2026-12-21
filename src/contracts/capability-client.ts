@@ -292,20 +292,22 @@ export function createCapabilityClient(
 
   let resolved: ResolvedProviderCapabilities | null = null;
   let resolveAttempt: Promise<void> | null = null;
+  let resolveGeneration = 0;
   let controlPlanePromise: Promise<RuntimeControlClient> | null = null;
   let kanbanPromise: Promise<KanbanClient> | null = null;
 
   function ensureResolved(): Promise<void> {
     if (!options.resolver) return Promise.resolve();
+    const generation = resolveGeneration;
     resolveAttempt ??= options.resolver().then(
       (result) => {
-        resolved = result;
+        if (generation === resolveGeneration) resolved = result;
       },
       (error: unknown) => {
         // Auth failures must surface; transport/backend failures degrade to
         // the static fallback (graceful degradation is a contract).
         if (isAuthError(error)) throw error;
-        resolved = null;
+        if (generation === resolveGeneration) resolved = null;
       },
     );
     return resolveAttempt;
@@ -637,6 +639,7 @@ export function createCapabilityClient(
     },
 
     async refreshCapabilities(): Promise<CapabilityMap> {
+      resolveGeneration += 1;
       resolveAttempt = null;
       resolved = null;
       await ensureResolved();

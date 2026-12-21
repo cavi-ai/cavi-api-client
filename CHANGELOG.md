@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Normalize trailing path and identifier separators in linear time and write
   dotted agent-config edits to own data properties.
+- Dispose Pi through the application facade and wait for owned child processes
+  to exit.
+- Apply the gateway polling deadline to in-flight requests and body reads.
+  Process fragmented SSE events without rescanning buffered event text.
+- Keep refreshed capabilities when an older resolver finishes, and reject
+  run-status observations carrying a different run ID.
+- Remove the uploaded Codex input file after a definitive batch creation
+  rejection. Keep the file when the submission outcome is uncertain.
 
 ## [0.23.0] - 2026-12-01
 
