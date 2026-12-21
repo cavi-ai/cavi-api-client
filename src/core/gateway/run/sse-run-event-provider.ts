@@ -8,6 +8,7 @@ import {
   type SseMessage,
 } from "../../sse/index.js";
 import { PORTAL_CLIENT_ID_HEADER } from "../../http/types.js";
+import { trimTrailingCharacter } from "../../strings.js";
 import {
   RUN_STREAM_EVENT_NAMES,
   type RunStreamApprovalChoice,
@@ -68,7 +69,7 @@ const APPROVAL_CHOICES: ReadonlySet<RunStreamApprovalChoice> = new Set([
 ]);
 
 function normalizeHttpBase(httpBase: string): string {
-  const normalized = httpBase.trim().replace(/\/+$/u, "");
+  const normalized = trimTrailingCharacter(httpBase.trim(), "/");
   if (!normalized) {
     throw invalidConfigError("GatewaySseRunEventProvider requires httpBase");
   }

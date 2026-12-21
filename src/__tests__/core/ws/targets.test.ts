@@ -29,6 +29,13 @@ describe("core ws", () => {
     });
   });
 
+  it("preserves interior path separators and strips trailing separators before a query", () => {
+    expect(resolveHttpWebSocketTargets("https://gateway.example/base//nested///?view=all")).toEqual({
+      httpBase: "https://gateway.example/base//nested",
+      wsUrl: "wss://gateway.example/ws",
+    });
+  });
+
   it("returns null for unusable target input in the safe resolver", () => {
     expect(tryResolveGatewayTargets("")).toBeNull();
     expect(tryResolveGatewayTargets("file:///tmp/gateway")).toBeNull();

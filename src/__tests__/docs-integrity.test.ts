@@ -207,9 +207,8 @@ describe("docs integrity", () => {
     // Before publishing version X.Y.Z, CHANGELOG.md must carry a `## [X.Y.Z]`
     // heading (Keep-a-Changelog). A missing heading means the release notes were
     // not written — fail the build rather than ship undocumented changes.
-    const heading = new RegExp(`^## \\[${pkg.version.replace(/\./g, "\\.")}\\]`, "m");
     expect(
-      heading.test(changelog),
+      changelog.split("\n").some((line) => line.startsWith(`## [${pkg.version}]`)),
       `CHANGELOG.md is missing a "## [${pkg.version}]" entry for the current package version`,
     ).toBe(true);
   });

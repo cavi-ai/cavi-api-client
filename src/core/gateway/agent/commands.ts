@@ -8,6 +8,8 @@
  * is an offline-only safety net used when the gateway snapshot is unavailable.
  */
 
+import { trimTrailingCharacter } from "../../strings.js";
+
 export type AgentCommandShortcut = {
   id: string;
   label: string;
@@ -118,11 +120,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function stableSlug(value: string): string {
-  return value
+  const normalized = value
     .toLowerCase()
     .replace(/[^a-z0-9]+/gu, "_")
-    .replace(/^_+|_+$/gu, "")
-    .slice(0, 72) || "command";
+    .replace(/^_+/u, "");
+  return trimTrailingCharacter(normalized, "_").slice(0, 72) || "command";
 }
 
 function commandHead(value: string): string {

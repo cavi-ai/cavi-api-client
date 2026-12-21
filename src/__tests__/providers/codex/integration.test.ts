@@ -111,9 +111,9 @@ async function startCodexFixture(): Promise<CodexFixture> {
 
       res.writeHead(404, { "content-type": "application/json" });
       res.end(JSON.stringify({ error: `unexpected ${req.method ?? ""} ${req.url ?? ""}` }));
-    } catch (error) {
+    } catch {
       res.writeHead(500, { "content-type": "application/json" });
-      res.end(JSON.stringify({ error: String(error) }));
+      res.end(JSON.stringify({ error: "Test server request failed" }));
     }
   });
 

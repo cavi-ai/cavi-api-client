@@ -1,4 +1,5 @@
 import { invalidConfigError } from "../error-factories.js";
+import { trimTrailingCharacter } from "../strings.js";
 
 export const REPO_ROOT_ENV_KEY = "REPO_ROOT" as const;
 export const GLOBAL_REPO_ROOT_KEY = "__CAVI_REPO_ROOT__" as const;
@@ -23,7 +24,7 @@ type RepoRootGlobal = typeof globalThis & {
 
 function cleanRepoRoot(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
-  return trimmed ? trimmed.replace(/\/+$/, "") : null;
+  return trimmed ? trimTrailingCharacter(trimmed, "/") : null;
 }
 
 function readProcessEnv(): RepoRootEnv {

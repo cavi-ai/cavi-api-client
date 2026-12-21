@@ -4,6 +4,7 @@ import { ApiClientError, ApiClientErrorCode, ApiClientErrorType } from "../../er
 import { BaseHttpApiClient } from "../../http/client.js";
 import { isSensitiveKey } from "../../http/redaction.js";
 import type { HttpApiClientOptions } from "../../http/types.js";
+import { trimTrailingCharacter } from "../../strings.js";
 import { parseAgentVoiceConfig, type AgentVoiceConfig } from "./voice-config.js";
 
 export const AGENT_PROFILE_CONFIG_CONTRACT = "AGENT_PROFILE_CONFIG_V1";
@@ -201,13 +202,20 @@ export function setAgentConfigPathValue(
   const next = cloneJsonRecord(config);
   let cursor: Record<string, unknown> = next;
   for (const segment of segments.slice(0, -1)) {
-    const existing = cursor[segment];
-    if (existing === null || typeof existing !== "object" || Array.isArray(existing)) {
-      cursor[segment] = {};
+    const existing = Object.hasOwn(cursor, segment) ? cursor[segment] : undefined;
+    if (existing !== null && typeof existing === "object" && !Array.isArray(existing)) {
+      cursor = existing as Record<string, unknown>;
+    } else {
+      const child: Record<string, unknown> = {};
+      Object.defineProperty(cursor, segment, {
+        value: child, enumerable: true, configurable: true, writable: true,
+      });
+      cursor = child;
     }
-    cursor = cursor[segment] as Record<string, unknown>;
   }
-  cursor[segments[segments.length - 1]] = value;
+  Object.defineProperty(cursor, segments[segments.length - 1], {
+    value, enumerable: true, configurable: true, writable: true,
+  });
   return next;
 }
 
@@ -413,7 +421,7 @@ function sourcePathForProfile(
   defaultSourcePath: AgentProfileSourcePathResolver,
 ): string {
   if (profile?.sourcePath) {
-    const path = profile.sourcePath.trim().replace(/\/+$/u, "");
+    const path = trimTrailingCharacter(profile.sourcePath.trim(), "/");
     return path.endsWith(".yaml") || path.endsWith(".yml")
       ? path
       : `${path}/config.yaml`;

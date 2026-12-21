@@ -1,4 +1,5 @@
 import { invalidInputError } from "../../../core/error-factories.js";
+import { trimTrailingCharacter } from "../../../core/strings.js";
 import { appendHttpQuery } from "../../../contracts/paths.js";
 
 export { appendHttpQuery };
@@ -85,7 +86,7 @@ export function appendCaviApiPath(
 ): string {
   const errorPrefix = options.errorPrefix ?? "appendCaviApiPath";
   const boundaryLabel = options.boundaryLabel ?? "base path";
-  const base = basePath.trim().replace(/\/+$/u, "");
+  const base = trimTrailingCharacter(basePath.trim(), "/");
   if (!base.startsWith("/") || base.startsWith("//")) {
     throw invalidInputError(`${errorPrefix}: basePath must start with "/"`);
   }

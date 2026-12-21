@@ -11,6 +11,7 @@ import {
 import { HttpApiError } from "./errors.js";
 import { redactPreviewText } from "./redaction.js";
 import { getErrorMessage, isAbortError } from "../errors.js";
+import { trimTrailingCharacter } from "../strings.js";
 
 const DEFAULT_TIMEOUT_MS = 20_000;
 const DEFAULT_CLIENT_ID = "cavi-api-client";
@@ -19,7 +20,7 @@ function normalizeBaseUrl(baseUrl: string, allowRelative = false): string {
   const trimmed = baseUrl.trim();
   if (!trimmed && allowRelative) return "";
   if (!trimmed) throw invalidConfigError("Missing baseUrl for HTTP API client");
-  return trimmed.replace(/\/+$/, "");
+  return trimTrailingCharacter(trimmed, "/");
 }
 
 function normalizePath(path: string): string {
@@ -30,8 +31,7 @@ function normalizePath(path: string): string {
 
 function normalizeBasePath(basePath?: string): string {
   if (!basePath) return "";
-  const path = normalizePath(basePath).replace(/\/+$/, "");
-  return path === "/" ? "" : path;
+  return trimTrailingCharacter(normalizePath(basePath), "/");
 }
 
 function previewErrorBody(body: string): string {
