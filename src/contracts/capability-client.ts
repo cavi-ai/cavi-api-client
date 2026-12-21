@@ -2,6 +2,7 @@ import { ApiClientError, ApiClientErrorCode, isAuthError } from "../core/errors.
 import type { RuntimeRunErrorDetails } from "../core/runtime/run.js";
 import type {
   RuntimeClient,
+  RuntimeRunCancelOptions,
   RuntimeRunStartBody,
   RuntimeRunStatus,
   RuntimeBatchRequest,
@@ -142,7 +143,7 @@ export interface CapabilityClient {
   // resolver); a working runtime method alone is not enough — gating comes first.
   startRun(body: RuntimeRunStartBody): Promise<CapabilityResult<RuntimeRunStatus>>;
   getRun(runId: string): Promise<CapabilityResult<RuntimeRunStatus>>;
-  cancelRun(runId: string): Promise<CapabilityResult<{ status: string }>>;
+  cancelRun(runId: string, options?: RuntimeRunCancelOptions): Promise<CapabilityResult<{ status: string }>>;
   /**
    * Stream a run, unified across providers. The resolved `ok` reflects the
    * STREAMING CALL, not the run: a clean stream (or one whose run merely failed
@@ -666,11 +667,11 @@ export function createCapabilityClient(
     startRun: (body) => execute("runs", "client.startRun()", () => runtime.startRun(body)),
     getRun: (runId) =>
       execute("runs", "client.getRun()", runtime.getRun ? () => runtime.getRun!(runId) : undefined),
-    cancelRun: (runId) =>
+    cancelRun: (runId, ...options) =>
       execute(
         "runs",
         "client.cancelRun()",
-        runtime.cancelRun ? () => runtime.cancelRun!(runId) : undefined,
+        runtime.cancelRun ? () => runtime.cancelRun!(runId, ...options) : undefined,
       ),
     async streamRun(body, handlers, streamOptions): Promise<CapabilityResult<RunStreamOutcome>> {
       const call = "client.streamRun()";

@@ -111,6 +111,10 @@ implements the optional disposal hook. Gateway wiring still owns shared
 transport teardown. Only the latest capability resolution may update the
 facade's support map and manifest.
 
+The OpenClaw adapter keeps a bounded mapping from accepted run IDs to session
+keys. Cancellation sends the owning key with the run ID. A caller recovering
+a run through a new client can supply the persisted key.
+
 Capability declarations have one static source, `PROVIDER_CAPABILITIES`, which a
 runtime resolver may override per instance — the live gateway handshake is
 authoritative, the static table is the conservative fallback.

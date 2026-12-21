@@ -8,6 +8,7 @@ import { normalizeRuntimeUsage } from "../../core/runtime/usage.js";
 import { ApiClientError, ApiClientErrorCode, getErrorMessage } from "../../core/errors.js";
 import { buildDryRunStatus } from "../../core/runtime/dry-run.js";
 import type { RuntimeCapabilities } from "../../core/runtime/capabilities.js";
+import type { RuntimeRunCancelOptions } from "../../core/runtime/run.js";
 import { resolveHttpWebSocketTargets } from "../../core/ws/index.js";
 import {
   OPENCLAW_DEFAULT_CAPABILITIES,
@@ -42,6 +43,7 @@ export type OpenClawApiClientOptions = HttpApiClientOptions & {
 };
 
 let generatedRunCounter = 0;
+const MAX_REMEMBERED_RUN_SESSIONS = 256;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -296,6 +298,7 @@ export class OpenClawApiClient extends GatewayApiClient {
   private readonly rpcClientOptions?: OpenClawWebSocketClientOptions;
   private rpcClient: OpenClawRpcTransport | null = null;
   private readonly canonicalRunStatus: boolean;
+  private readonly runSessions = new Map<string, string>();
 
   constructor(options: OpenClawApiClientOptions) {
     super(options, "openclaw-api");
@@ -332,11 +335,15 @@ export class OpenClawApiClient extends GatewayApiClient {
       OPENCLAW_RPC_METHODS.chatSend,
       params,
     );
-    return normalizeOpenClawRunStatus(payload, {
+    const status = normalizeOpenClawRunStatus(payload, {
       runId: readString(params, "idempotencyKey") ?? nextRunIdempotencyKey(),
       status: "started",
       sessionId: readString(params, "sessionId", "sessionKey"),
     }, this.canonicalRunStatus);
+    const key = (isRecord(payload) ? readString(payload, "sessionKey", "session_key", "key") : undefined)
+      ?? readString(params, "sessionKey");
+    if (key) this.rememberRunSession(status.run_id, key);
+    return status;
   }
 
   override async getRun(runId: string): Promise<OpenClawRunStatus> {
@@ -359,16 +366,21 @@ export class OpenClawApiClient extends GatewayApiClient {
     }, this.canonicalRunStatus);
   }
 
-  override async stopRun(runId: string): Promise<{ status: string }> {
+  override cancelRun(runId: string, options?: RuntimeRunCancelOptions): Promise<{ status: string }> {
+    return this.stopRun(runId, options);
+  }
+
+  override async stopRun(runId: string, options?: RuntimeRunCancelOptions): Promise<{ status: string }> {
     const normalizedRunId = runId.trim();
     if (!normalizedRunId) {
       throw new ApiClientError("OpenClawApiClient.stopRun: missing runId", {
         code: ApiClientErrorCode.ValidationFailed,
       });
     }
+    const key = readString(options, "sessionKey") ?? this.runSessions.get(normalizedRunId);
     const payload = await this.getRpcClient().request<unknown>(
       OPENCLAW_RPC_METHODS.sessionsAbort,
-      { runId: normalizedRunId },
+      { runId: normalizedRunId, ...(key ? { key } : {}) },
     );
     const record = isRecord(payload) ? payload : {};
     return {
@@ -376,6 +388,16 @@ export class OpenClawApiClient extends GatewayApiClient {
         readString(record, "status") ??
         (record.aborted === true ? "aborted" : "unknown"),
     };
+  }
+
+  private rememberRunSession(runId: string, key: string): void {
+    // An idempotent response may reuse a run ID. Keep its first known owner.
+    if (this.runSessions.has(runId)) return;
+    this.runSessions.set(runId, key);
+    if (this.runSessions.size > MAX_REMEMBERED_RUN_SESSIONS) {
+      const oldest = this.runSessions.keys().next().value;
+      if (oldest !== undefined) this.runSessions.delete(oldest);
+    }
   }
 
   override async resolveRunApproval<T = unknown>(): Promise<T> {

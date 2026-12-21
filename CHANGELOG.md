@@ -61,6 +61,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   run-status observations carrying a different run ID.
 - Remove the uploaded Codex input file after a definitive batch creation
   rejection. Keep the file when the submission outcome is uncertain.
+- Send the owning session key when cancelling OpenClaw runs on multi-agent
+  gateways. TypeScript and Python callers can supply the key for a recovered
+  run.
 
 ## [0.22.1] - 2026-11-17
 
