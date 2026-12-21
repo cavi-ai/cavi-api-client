@@ -1,10 +1,11 @@
+import { trimTrailingCharacter } from "../../../core/strings.js";
+
 export const DEFAULT_AGENT_SESSION_AGENT_ID = "main";
 export const DEFAULT_AGENT_SESSION_SUFFIX = "main";
 
 const VALID_AGENT_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 const INVALID_AGENT_ID_CHARS_RE = /[^a-z0-9_-]+/g;
 const LEADING_DASH_RE = /^-+/;
-const TRAILING_DASH_RE = /-+$/;
 
 export type ParsedAgentSessionKey = {
   agentId: string;
@@ -24,13 +25,8 @@ export function normalizeSessionAgentId(value: string | null | undefined): strin
   if (VALID_AGENT_ID_RE.test(trimmed)) {
     return normalized;
   }
-  return (
-    normalized
-      .replace(INVALID_AGENT_ID_CHARS_RE, "-")
-      .replace(LEADING_DASH_RE, "")
-      .replace(TRAILING_DASH_RE, "")
-      .slice(0, 64) || DEFAULT_AGENT_SESSION_AGENT_ID
-  );
+  const slug = normalized.replace(INVALID_AGENT_ID_CHARS_RE, "-").replace(LEADING_DASH_RE, "");
+  return trimTrailingCharacter(slug, "-").slice(0, 64) || DEFAULT_AGENT_SESSION_AGENT_ID;
 }
 
 export function parseAgentSessionKey(

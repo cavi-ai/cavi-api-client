@@ -1,6 +1,7 @@
 import { invalidInputError } from "../../error-factories.js";
 import { ApiClientError, ApiClientErrorCode, ApiClientErrorType } from "../../errors.js";
 import { PORTAL_CLIENT_ID_HEADER } from "../../http/types.js";
+import { trimTrailingCharacter } from "../../strings.js";
 import { GATEWAY_PORTAL_API_ENDPOINTS } from "../../../contracts/paths.js";
 
 /**
@@ -56,7 +57,7 @@ export class PortalConfigPatchError extends ApiClientError {
 }
 
 export function portalConfigPatchPath(portalSlug: string): string {
-  const slug = portalSlug.trim().replace(/^\/+/u, "").replace(/\/+$/u, "");
+  const slug = trimTrailingCharacter(portalSlug.trim().replace(/^\/+/u, ""), "/");
   if (!slug || slug.includes("/")) {
     throw invalidInputError(`portalConfigPatchPath: invalid portal slug "${portalSlug}"`);
   }
@@ -104,7 +105,7 @@ export function unflattenPortalConfigPatchKeys(
 export async function postPortalConfigPatch(
   params: PostPortalConfigPatchParams,
 ): Promise<unknown> {
-  const base = params.httpBase.trim().replace(/\/+$/u, "");
+  const base = trimTrailingCharacter(params.httpBase.trim(), "/");
   const url = `${base}${portalConfigPatchPath(params.portalSlug)}`;
   const headers: Record<string, string> = {
     Authorization: `Bearer ${params.authToken}`,

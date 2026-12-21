@@ -29,6 +29,10 @@ it("accepts duplicate heading slugs and explicit symbol anchors", async () => {
   const root = await fixture('# Setup\n## Setup\n<a id="symbol-runtime"></a>\n[second](#setup-1)\n[symbol](#symbol-runtime)');
   await expect(validateMarkdownLinks(root, ["index.md"])).resolves.toBeUndefined();
 });
+it("validates heading slugs containing inline markup and punctuation", async () => {
+  const root = await fixture("# Configure <em>clients</em>!\n[go](#configure-clients)");
+  await expect(validateMarkdownLinks(root, ["index.md"])).resolves.toBeUndefined();
+});
 it("ignores example links inside code fences and external links", async () => {
   const root = await fixture("```md\n[placeholder](absent.md)\n```\n[site](https://example.com)");
   await expect(validateMarkdownLinks(root, ["index.md"])).resolves.toBeUndefined();

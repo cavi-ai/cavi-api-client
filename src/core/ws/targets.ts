@@ -1,4 +1,5 @@
 import { invalidConfigError } from "../error-factories.js";
+import { trimTrailingCharacter } from "../strings.js";
 
 export type HttpWebSocketTargets = {
   httpBase: string;
@@ -14,7 +15,7 @@ export type HttpWebSocketTargets = {
  * origin as `httpBase`.
  */
 export function resolveHttpWebSocketTargets(baseUrl: string): HttpWebSocketTargets {
-  const trimmed = baseUrl.replace(/\/+$/u, "");
+  const trimmed = trimTrailingCharacter(baseUrl, "/");
   const url = new URL(trimmed);
 
   let httpProtocol: "http:" | "https:";
@@ -42,8 +43,7 @@ export function resolveHttpWebSocketTargets(baseUrl: string): HttpWebSocketTarge
       );
   }
 
-  const pathname =
-    url.pathname === "/" ? "" : url.pathname.replace(/\/+$/u, "");
+  const pathname = trimTrailingCharacter(url.pathname, "/");
   const explicitWsInput = url.protocol === "ws:" || url.protocol === "wss:";
   const httpBase = `${httpProtocol}//${url.host}${explicitWsInput ? "" : pathname}`;
   const wsPath = explicitWsInput ? pathname || "/ws" : "/ws";
@@ -61,7 +61,7 @@ export function resolveHttpWebSocketTargets(baseUrl: string): HttpWebSocketTarge
 export function tryResolveHttpWebSocketTargets(
   baseUrl: string,
 ): HttpWebSocketTargets | null {
-  const trimmed = baseUrl.trim().replace(/\/+$/u, "");
+  const trimmed = trimTrailingCharacter(baseUrl.trim(), "/");
   if (!trimmed) {
     return null;
   }

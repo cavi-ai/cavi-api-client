@@ -5,14 +5,31 @@ function prose(markdown) {
   return markdown.replace(/^```[^\n]*\n[\s\S]*?^```\s*$/gmu, "");
 }
 
+function headingSlug(heading) {
+  const text = [];
+  let start = 0;
+  let open = heading.indexOf("<");
+  while (open !== -1) {
+    const close = heading.indexOf(">", open + 1);
+    if (close === -1) break;
+    if (close > open + 1) {
+      text.push(heading.slice(start, open));
+      start = close + 1;
+    }
+    open = heading.indexOf("<", close + 1);
+  }
+  text.push(heading.slice(start));
+  return text.join("").toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}_\-\s]/gu, "").replace(/\s/gu, "-");
+}
+
 function anchors(markdown) {
   const result = new Set();
   const counts = new Map();
   const text = prose(markdown);
   for (const match of text.matchAll(/<(?:a|h[1-6])\b[^>]*\bid=["']([^"']+)["']/giu)) result.add(match[1]);
   for (const match of text.matchAll(/^#{1,6}\s+(.+?)\s*#*\s*$/gmu)) {
-    const base = match[1].replace(/<[^>]+>/gu, "").toLowerCase()
-      .replace(/[^\p{L}\p{N}\p{M}_\-\s]/gu, "").replace(/\s/gu, "-");
+    const base = headingSlug(match[1]);
     const count = counts.get(base) ?? 0;
     counts.set(base, count + 1);
     result.add(count ? `${base}-${count}` : base);

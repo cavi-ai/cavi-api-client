@@ -1,3 +1,5 @@
+import { trimTrailingCharacter } from "../strings.js";
+
 export function normalizeRuntimeBasePath(
   rawBasePath: string | null | undefined,
 ): string {
@@ -5,7 +7,7 @@ export function normalizeRuntimeBasePath(
   if (!trimmed || trimmed === "/" || trimmed === "./") {
     return "";
   }
-  const stripped = trimmed.replace(/^\/+|\/+$/g, "");
+  const stripped = trimTrailingCharacter(trimmed.replace(/^\/+/u, ""), "/");
   return stripped ? `/${stripped}` : "";
 }
 

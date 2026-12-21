@@ -60,6 +60,21 @@ describe("gateway agent config client", () => {
     expect(source).toEqual({ model: { default: "gpt-4.1" } });
   });
 
+  it("writes enumerable data properties and replaces non-record parents", () => {
+    const source = { model: ["default"], label: "Writer" };
+
+    const updated = setAgentConfigPathValue(source, "model.default", "gpt-5");
+
+    expect(JSON.stringify(updated)).toBe('{"model":{"default":"gpt-5"},"label":"Writer"}');
+    expect(Object.getOwnPropertyDescriptor(updated.model, "default")).toEqual({
+      value: "gpt-5",
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+    expect(source.model).toEqual(["default"]);
+  });
+
   it.each([
     "__proto__.caviAgentConfigPollutionProbe",
     "constructor.prototype.caviAgentConfigPollutionProbe",
