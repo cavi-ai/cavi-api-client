@@ -1,5 +1,8 @@
-import { getEventListeners } from "node:events";
+import { getEventListeners, once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vitest";
+import { ApiClientErrorCode } from "../../../../core/errors";
 import { GatewaySseRunEventProvider } from "../../../../core/gateway/run/sse-run-event-provider";
 import { RUN_STREAM_EVENT_NAMES, type RunStreamEvent } from "../../../../core/runtime/run-stream";
 
@@ -154,5 +157,59 @@ describe("GatewaySseRunEventProvider — HTTP failure carries status (F4)", () =
       );
     });
     expect((error as { status?: number }).status).toBe(401);
+  });
+});
+
+describe("GatewaySseRunEventProvider poll deadline", () => {
+  it.each(["headers", "body"])("aborts a poll stalled during %s", async (phase) => {
+    let markClosed!: () => void;
+    const closed = new Promise<void>((resolve) => { markClosed = resolve; });
+    const server = createServer((request, response) => {
+      if (request.url?.endsWith("/events")) {
+        response.writeHead(404).end();
+        return;
+      }
+      response.once("close", markClosed);
+      if (phase === "body") {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.write('{"status":');
+      }
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const caller = new AbortController();
+    const stop = setTimeout(() => caller.abort(), 2_000);
+    try {
+      const { port } = server.address() as AddressInfo;
+      const provider = new GatewaySseRunEventProvider({
+        httpBase: `http://127.0.0.1:${port}`,
+        authToken: null,
+        clientId: "client-1",
+        pollTimeoutMs: 250,
+      });
+      let errors = 0;
+      const failure = await new Promise<unknown>((resolve, reject) => {
+        void provider.subscribe(
+          { runId: "run_1", signal: caller.signal },
+          {
+            onEvent: () => reject(new Error("Stalled poll emitted an event")),
+            onComplete: () => reject(new Error("Stalled poll completed")),
+            onError: (error) => {
+              errors += 1;
+              resolve(error);
+            },
+          },
+        );
+      });
+      expect(failure).toMatchObject({ code: ApiClientErrorCode.Timeout });
+      await closed;
+      expect(errors).toBe(1);
+      expect(getEventListeners(caller.signal, "abort")).toHaveLength(0);
+    } finally {
+      clearTimeout(stop);
+      caller.abort();
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

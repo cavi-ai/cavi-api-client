@@ -744,6 +744,39 @@ describe("capability client — non-throwing single surface", () => {
     const recovered = await client.refreshCapabilities();
     expect(recovered.supports).toEqual({ kanban: true });
   });
+
+  it.each(["success", "failure"])("keeps refreshed capabilities after a superseded resolver reports %s", async (outcome) => {
+    let resolveOld!: (value: ResolvedProviderCapabilities) => void;
+    let rejectOld!: (error: Error) => void;
+    const old = new Promise<ResolvedProviderCapabilities>((resolve, reject) => {
+      resolveOld = resolve;
+      rejectOld = reject;
+    });
+    const manifest = normalizeTeamManifest(null);
+    const resolver = vi.fn()
+      .mockImplementationOnce(() => old)
+      .mockResolvedValueOnce({ providerKind: "test", supports: { runs: true }, manifest });
+    const client = createCapabilityClient({
+      providerKind: "test",
+      runtime,
+      fallbackSupports: { runs: false },
+      resolver,
+    });
+
+    const first = client.getCapabilityMap();
+    expect((await client.refreshCapabilities()).supports).toEqual({ runs: true });
+    if (outcome === "success") {
+      resolveOld({ providerKind: "test", supports: { runs: false }, manifest: normalizeTeamManifest(null) });
+    } else {
+      rejectOld(new Error("connection closed"));
+    }
+    await first;
+
+    expect((await client.getCapabilityMap()).supports).toEqual({ runs: true });
+    expect(await client.getManifest()).toBe(manifest);
+    await expect(client.startRun({ input: "hello" })).resolves.toMatchObject({ ok: true });
+    expect(resolver).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("capability client — unified execution surface", () => {

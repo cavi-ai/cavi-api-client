@@ -170,4 +170,25 @@ describe("Node stdio transport", () => {
     expect(child.end).toHaveBeenCalledTimes(1);
     expect(child.kill).toHaveBeenCalledTimes(1);
   });
+
+  it("can await child exit and force termination if requested", async () => {
+    vi.useFakeTimers();
+    try {
+      const child = fakeChild();
+      const channel = createStdioTransport({
+        command: "test", spawnImpl: () => child.process, waitForExitOnClose: true,
+      });
+      let settled = false;
+      const closing = channel.close().then(() => { settled = true; });
+
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(child.kill.mock.calls).toEqual([[], ["SIGKILL"]]);
+      expect(settled).toBe(false);
+      child.emit("exit", null, "SIGKILL");
+      await closing;
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

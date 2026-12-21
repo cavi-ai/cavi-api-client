@@ -18,6 +18,21 @@ function streamFromText(text: string): ReadableStream<Uint8Array> {
   });
 }
 
+function streamInChunks(text: string, chunkBytes: number): ReadableStream<Uint8Array> {
+  const bytes = new TextEncoder().encode(text);
+  let offset = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset === bytes.length) controller.close();
+      else {
+        const chunk = bytes.subarray(offset, offset + chunkBytes);
+        offset += chunk.length;
+        controller.enqueue(chunk);
+      }
+    },
+  });
+}
+
 describe("core SSE stream helpers", () => {
   it("settles a pre-aborted stream without reading and releases its body", async () => {
     const controller = new AbortController();
@@ -84,6 +99,27 @@ describe("core SSE stream helpers", () => {
     );
 
     expect(seen).toEqual(["one", "two"]);
+  });
+
+  it("recognizes split CRLF, LF and UTF-8 sequences", async () => {
+    const events: string[] = [];
+    await consumeSseStream(
+      streamInChunks("data: café\r\n\r\ndata: 🌱\n\ndata: last", 1),
+      new AbortController().signal,
+      ({ data }) => events.push(data),
+    );
+    expect(events).toEqual(["café", "🌱", "last"]);
+  });
+
+  it.each([128, 256])("reads a %i KiB event in small fragments", async (sizeKiB) => {
+    const payload = "a".repeat(sizeKiB * 1024);
+    const events: string[] = [];
+    await consumeSseStream(
+      streamInChunks(`data: ${payload}\n\ndata: done\n\n`, 16),
+      new AbortController().signal,
+      ({ data }) => events.push(data),
+    );
+    expect(events).toEqual([payload, "done"]);
   });
 
   it("rejects an incomplete SSE event that exceeds the configured buffer limit", async () => {

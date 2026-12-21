@@ -1,4 +1,5 @@
 import { ApiClientError, ApiClientErrorCode, ApiClientErrorType } from "../core/errors.js";
+import { protocolError } from "../core/error-factories.js";
 import type { ContractGap } from "../core/gateway/envelope/types.js";
 import type { RuntimeRunStatus } from "../core/runtime/run.js";
 import type { CapabilityClient } from "./capability-client.js";
@@ -76,7 +77,8 @@ function observeOrStop<T>(
  * on an in-flight getRun, whose eventual result/rejection is safely ignored.
  * No submission, backend cancellation, transport abort, retry after a gap,
  * or client disposal is performed. Authentication and other rejected client
- * calls propagate unchanged. The caller owns the client and persists run IDs.
+ * calls propagate unchanged. An observation for a different run is a protocol
+ * error. The caller owns the client and persists run IDs.
  */
 export async function waitForRun(
   client: Pick<CapabilityClient, "getRun">,
@@ -97,6 +99,7 @@ export async function waitForRun(
   if (maxPolls === 0) return { reason: "poll-limit", run: initialRun, polls: 0 };
   if (maxWaitMs === 0) return { reason: "timeout", run: initialRun, polls: 0 };
 
+  const runId = initialRun.run_id;
   let run = initialRun;
   let polls = 0;
   let interruption: "aborted" | "timeout" | undefined;
@@ -119,9 +122,12 @@ export async function waitForRun(
       await pause(pollIntervalMs, controller.signal);
       if (controller.signal.aborted) return { reason: interruption ?? "aborted", run, polls };
       polls += 1;
-      const observation = await observeOrStop(client.getRun(initialRun.run_id), controller.signal);
+      const observation = await observeOrStop(client.getRun(runId), controller.signal);
       if (observation.stopped) return { reason: interruption ?? "aborted", run, polls };
       if (!observation.value.ok) return { reason: "gap", run, polls, gap: observation.value.gap };
+      if (observation.value.data.run_id !== runId) {
+        throw protocolError(ApiClientErrorType.Transport, "getRun returned a different run ID than requested");
+      }
       run = observation.value.data;
     }
   } finally {

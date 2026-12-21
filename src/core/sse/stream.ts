@@ -104,29 +104,40 @@ export async function consumeSseStream(
   const decoder = new TextDecoder("utf-8");
   const encoder = new TextEncoder();
   const decodeChunkBytes = Math.min(maxBufferBytes, MAX_DECODE_CHUNK_BYTES);
-  let buffer = "";
+  const delimiter = /\r\n\r\n|\n\n/g;
+  const delimiterPrefix = /(?:\r\n\r|\r\n|[\r\n])$/u;
+  let carry = "";
+  let fragments: string[] = [];
   let bufferedBytes = 0;
+  const appendFragment = (fragment: string): void => {
+    if (!fragment) return;
+    fragments.push(fragment);
+    bufferedBytes += encoder.encode(fragment).byteLength;
+  };
   const appendDecoded = (decoded: string): void => {
     if (decoded.length === 0 || signal.aborted) return;
-    buffer += decoded;
-    bufferedBytes += encoder.encode(decoded).byteLength;
-
-    let next = takeNextSseBlock(buffer);
-    while (next) {
+    // Carry only a possible split delimiter into the next scan. Keep the
+    // already scanned event fragments separate until the event is complete.
+    const text = carry + decoded;
+    let start = 0;
+    delimiter.lastIndex = 0;
+    for (let match = delimiter.exec(text); match; match = delimiter.exec(text)) {
       if (signal.aborted) return;
-      const blockBytes = encoder.encode(next.block).byteLength;
-      if (blockBytes > maxBufferBytes) {
+      appendFragment(text.slice(start, match.index));
+      if (bufferedBytes > maxBufferBytes) {
         throw new SseBufferLimitError("SSE buffer exceeds the configured size limit");
       }
-      const separatorBytes = buffer.length - next.block.length - next.rest.length;
-      bufferedBytes -= blockBytes + separatorBytes;
-      buffer = next.rest;
-      const message = parseSseBlock(next.block);
+      const message = parseSseBlock(fragments.join(""));
+      fragments = [];
+      bufferedBytes = 0;
+      start = delimiter.lastIndex;
       if (message) onMessage(message);
-      next = takeNextSseBlock(buffer);
     }
 
-    if (bufferedBytes > maxBufferBytes) {
+    const remainder = text.slice(start);
+    carry = delimiterPrefix.exec(remainder.slice(-3))?.[0] ?? "";
+    appendFragment(remainder.slice(0, remainder.length - carry.length));
+    if (bufferedBytes + carry.length > maxBufferBytes) {
       throw new SseBufferLimitError("SSE buffer exceeds the configured size limit");
     }
   };
@@ -155,7 +166,7 @@ export async function consumeSseStream(
       }
     }
     if (!signal.aborted) {
-      const trailing = parseSseBlock(buffer);
+      const trailing = parseSseBlock(fragments.join("") + carry);
       if (trailing) onMessage(trailing);
     }
   } catch (error) {

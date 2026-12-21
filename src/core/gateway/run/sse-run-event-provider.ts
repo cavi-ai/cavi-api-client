@@ -60,6 +60,7 @@ export type GatewaySseRunEventProviderOptions = {
 
 const DEFAULT_POLL_INTERVAL_MS = 1_250;
 const DEFAULT_POLL_TIMEOUT_MS = 120_000;
+const MAX_TIMER_DELAY_MS = 2 ** 31 - 1;
 
 const APPROVAL_CHOICES: ReadonlySet<RunStreamApprovalChoice> = new Set([
   "once",
@@ -215,9 +216,41 @@ export class GatewaySseRunEventProvider implements RunEventStreamProvider {
     signal: AbortSignal,
     handlers: RunEventStreamHandlers,
   ): Promise<void> {
-    const startedAt = Date.now();
+    const controller = new AbortController();
+    const timeout = new ApiClientError(`run polling timed out after ${this.pollTimeoutMs}ms`, {
+      type: ApiClientErrorType.Timeout,
+      code: ApiClientErrorCode.Timeout,
+    });
+    const onAbort = () => controller.abort(abortError("run polling aborted"));
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+
+    const deadline = performance.now() + this.pollTimeoutMs;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const checkDeadline = () => {
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) controller.abort(timeout);
+      else timer = setTimeout(checkDeadline, Math.min(Math.ceil(remaining), MAX_TIMER_DELAY_MS));
+    };
+    try {
+      if (Number.isFinite(deadline) && !controller.signal.aborted) checkDeadline();
+      await this.pollRunStatus(runId, controller.signal, handlers);
+    } catch (error) {
+      if (controller.signal.reason === timeout) throw timeout;
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
+    }
+  }
+
+  private async pollRunStatus(
+    runId: string,
+    signal: AbortSignal,
+    handlers: RunEventStreamHandlers,
+  ): Promise<void> {
     while (true) {
-      if (signal.aborted) throw abortError("run polling aborted");
+      signal.throwIfAborted();
       const response = await this.fetchImpl(
         `${this.httpBase}${this.endpoints.run(runId)}`,
         {
@@ -228,6 +261,7 @@ export class GatewaySseRunEventProvider implements RunEventStreamProvider {
         },
       );
       const text = await response.text();
+      signal.throwIfAborted();
       if (!response.ok) {
         throw httpStatusError("run status polling failed", response.status, text);
       }
@@ -277,12 +311,6 @@ export class GatewaySseRunEventProvider implements RunEventStreamProvider {
           at,
         });
         return;
-      }
-      if (Date.now() - startedAt > this.pollTimeoutMs) {
-        throw new ApiClientError(`run polling timed out after ${this.pollTimeoutMs}ms`, {
-          type: ApiClientErrorType.Timeout,
-          code: ApiClientErrorCode.Timeout,
-        });
       }
       await wait(this.pollIntervalMs, signal);
     }

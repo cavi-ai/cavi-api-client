@@ -73,7 +73,8 @@ and may execute concurrently.
 - Lifecycle is sync-store: `getRun` reports `running` for an in-flight run of
   the same client and otherwise the remembered terminal status, or `unknown`
   for foreign IDs. `cancelRun` sends `abort` to an in-flight run.
-- `dispose()` aborts in-flight runs, closes their processes, and refuses new runs.
+- `dispose()` on the facade or `PiRpcClient` aborts in-flight runs, waits for their
+  processes to exit, and refuses new runs.
 
 Input must be a nonblank string. Message arrays, tools, and metadata are
 rejected; configure Pi tools through `args`. `instructions` are passed as

@@ -34,6 +34,8 @@ export type {
 export interface RuntimeClient {
   getRuntimeCapabilities(): Promise<RuntimeCapabilities>;
   startRun(body: RuntimeRunStartBody): Promise<RuntimeRunStatus>;
+  /** Release resources owned by this runtime instance. */
+  dispose?(): void | Promise<void>;
   /**
    * Optional run lifecycle. Three real behaviors exist in this package:
    *
