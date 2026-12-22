@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   DOCUMENTED_OUTPUT_DIRECTORY,
   DOCUMENTED_PACKAGE,
+  DOCUMENTED_REPOSITORY,
   DOCUMENTED_VERSION,
   resolveDocumentationRelease,
 } from "../../scripts/docs/types.mjs";
@@ -22,6 +23,7 @@ const read = (rel: string) => readFileSync(path.join(PACKAGE_ROOT, rel), "utf8")
 
 const pkg = JSON.parse(read("package.json")) as {
   version: string;
+  repository?: { type: string; url: string };
   exports: Record<string, unknown>;
   files: string[];
   scripts: Record<string, string>;
@@ -211,6 +213,13 @@ describe("docs integrity", () => {
       changelog.split("\n").some((line) => line.startsWith(`## [${pkg.version}]`)),
       `CHANGELOG.md is missing a "## [${pkg.version}]" entry for the current package version`,
     ).toBe(true);
+  });
+
+  it("declares the GitHub repository required for npm provenance", () => {
+    expect(pkg.repository).toEqual({
+      type: "git",
+      url: `https://github.com/${DOCUMENTED_REPOSITORY}`,
+    });
   });
 
   it("CHANGELOG keeps an Unreleased section for in-flight work", () => {

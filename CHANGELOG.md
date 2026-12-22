@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Add the package repository URL required by npm trusted publishing.
+
 ## [0.23.0] - 2026-12-21
 
 ### Added
