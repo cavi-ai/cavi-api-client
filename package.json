@@ -1,6 +1,6 @@
 {
   "name": "@cavi-ai/api-client",
-  "version": "0.23.0",
+  "version": "0.23.1",
   "documentation": {
     "version": "0.20.0",
     "source": "git"
@@ -11,6 +11,10 @@
   "sideEffects": false,
   "license": "MIT",
   "author": "CAVI AI",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cavi-ai/cavi-api-client"
+  },
   "homepage": "https://cavi-ai.xyz/products/api-client/",
   "bugs": {
     "url": "https://cavi-ai.xyz/about/",
