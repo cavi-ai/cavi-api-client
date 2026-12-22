@@ -59,6 +59,10 @@ in-flight work and wait for its child processes to exit.
 resolutions cannot replace the refreshed support map or manifest.
 `waitForRun` raises `ProtocolMismatch` when retrieval returns a different run ID.
 
+OpenClaw cancellation sends the session key for recent runs started by the same
+client. Persist the owning session key alongside the run ID and pass
+`cancelRun(runId, { sessionKey })` when cancelling a recovered run.
+
 ## Codex normalization (0.19.0)
 
 Version 0.19.0 preserves an explicit string `output_text`, including an
@@ -71,7 +75,7 @@ Partial text does not change a failed or incomplete run into a successful one.
 
 The checked-in reference describes the pinned 0.20.0 source snapshot. Published
 release documentation is built from the exact npm artifact. Check the
-[changelog](CHANGELOG.md#0230---2026-12-01) before upgrading.
+[changelog](CHANGELOG.md#0230---2026-12-21) before upgrading.
 
 ## HTTP integration
 

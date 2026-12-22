@@ -23,6 +23,7 @@ from .native import (
 OPENCLAW_CANCELLED_STOP_REASONS = frozenset(
     {"aborted", "stop", "rpc", "restart", "superseded"}
 )
+MAX_REMEMBERED_RUN_SESSIONS = 256
 
 
 class OpenClawClient(NativeRuntimeClient):
@@ -82,6 +83,7 @@ class OpenClawClient(NativeRuntimeClient):
         self._methods = None
         self._lock = asyncio.Lock()
         self._active = None
+        self._run_sessions: dict[str, str] = {}
 
     async def _disconnect(self):
         ws, self._ws = self._ws, None
@@ -263,9 +265,21 @@ class OpenClawClient(NativeRuntimeClient):
                 params[key] = source[key]
         if body.get("attachments"):
             params["attachments"] = body["attachments"]
-        return self._normalize(
-            await self._rpc("chat.send", params), identifier, "started"
+        raw = record(await self._rpc("chat.send", params))
+        status = self._normalize(raw, identifier, "started")
+        key = next(
+            (
+                raw[name].strip()
+                for name in ("sessionKey", "session_key", "key")
+                if isinstance(raw.get(name), str) and raw[name].strip()
+            ),
+            params["sessionKey"],
         )
+        if isinstance(key, str) and key.strip():
+            self._run_sessions.setdefault(status["run_id"], key.strip())
+            if len(self._run_sessions) > MAX_REMEMBERED_RUN_SESSIONS:
+                del self._run_sessions[next(iter(self._run_sessions))]
+        return status
 
     async def get_run(self, run_id):
         required(run_id, "run_id")
@@ -275,9 +289,16 @@ class OpenClawClient(NativeRuntimeClient):
             "unknown",
         )
 
-    async def cancel_run(self, run_id):
+    async def cancel_run(self, run_id: str, *, session_key: str | None = None):
         required(run_id, "run_id")
-        raw = record(await self._rpc("sessions.abort", {"runId": run_id.strip()}))
+        run_id = run_id.strip()
+        if session_key is not None:
+            required(session_key, "session_key")
+        key = session_key.strip() if session_key is not None else self._run_sessions.get(run_id)
+        params = {"runId": run_id}
+        if key:
+            params["key"] = key
+        raw = record(await self._rpc("sessions.abort", params))
         return {
             "status": raw.get("status")
             or ("aborted" if raw.get("aborted") is True else "unknown")

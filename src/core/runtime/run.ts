@@ -34,6 +34,11 @@ export type RuntimeRunState =
   | "dry_run"
   | (string & {});
 
+export type RuntimeRunCancelOptions = {
+  /** Owning session key for a run recovered by ID. */
+  sessionKey?: string;
+};
+
 /** Observed backend failure identifiers; values are provider-specific, not retry instructions. */
 export type RuntimeRunErrorDetails = {
   /** Observed native error code, in the configured provider's vocabulary. */

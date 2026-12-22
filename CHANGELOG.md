@@ -10,20 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- Normalize trailing path and identifier separators in linear time and write
-  dotted agent-config edits to own data properties.
-- Dispose Pi through the application facade and wait for owned child processes
-  to exit.
-- Apply the gateway polling deadline to in-flight requests and body reads.
-  Process fragmented SSE events without rescanning buffered event text.
-- Keep refreshed capabilities when an older resolver finishes, and reject
-  run-status observations carrying a different run ID.
-- Remove the uploaded Codex input file after a definitive batch creation
-  rejection. Keep the file when the submission outcome is uncertain.
-
-## [0.23.0] - 2026-12-01
+## [0.23.0] - 2026-12-21
 
 ### Added
 
@@ -64,6 +51,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   preserve empty output strings, project `error`/`errorDetails`, report
   `TransportProtocolError` on premature AGY stream EOF in TypeScript, and
   normalize non-string AGY status with `transport_protocol_error` in Python.
+- Normalize trailing path and identifier separators in linear time and write
+  dotted agent-config edits to own data properties.
+- Dispose Pi through the application facade and wait for owned child processes
+  to exit.
+- Apply the gateway polling deadline to in-flight requests and body reads.
+  Process fragmented SSE events without rescanning buffered event text.
+- Keep refreshed capabilities when an older resolver finishes, and reject
+  run-status observations carrying a different run ID.
+- Remove the uploaded Codex input file after a definitive batch creation
+  rejection. Keep the file when the submission outcome is uncertain.
+- Send the owning session key when cancelling OpenClaw runs on multi-agent
+  gateways. TypeScript and Python callers can supply the key for a recovered
+  run.
 
 ## [0.22.1] - 2026-11-17
 

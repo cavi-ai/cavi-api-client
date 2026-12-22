@@ -29,3 +29,8 @@ Reasons are `terminal`, `state-not-pollable`, `poll-limit`, `timeout`, or
 `cancel_event` stops this local wait; task cancellation propagates
 `asyncio.CancelledError`. Neither stops backend execution or a pending read.
 Keep the client open until its transport work settles.
+
+The native OpenClaw client remembers the owning session key for recent runs
+it starts. Persist that key with the run ID when work can outlive the client.
+Use `cancel_run(run_id, session_key=session_key)` to cancel a recovered run
+on a multi-agent gateway.

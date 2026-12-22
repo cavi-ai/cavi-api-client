@@ -897,15 +897,26 @@ class NativeClients(unittest.IsolatedAsyncioTestCase):
                 client_id="test-client",
             ) as c:
                 self.assertEqual(
-                    (await c.start_run({"input": "hello"}))["run_id"], "run_ws"
+                    (await c.start_run({
+                        "input": "hello", "sessionKey": "agent:writer:demo",
+                    }))["run_id"],
+                    "run_ws",
                 )
                 self.assertEqual(
                     await c.require_run_text(await c.get_run("run_ws")), "answer"
                 )
                 self.assertEqual(await c.cancel_run("run_ws"), {"status": "aborted"})
+                self.assertEqual(
+                    await c.cancel_run("recovered", session_key="agent:writer:other"),
+                    {"status": "aborted"},
+                )
+                self.assertEqual(await c.cancel_run("unknown"), {"status": "aborted"})
         self.assertEqual(
             [f["method"] for f in frames],
-            ["connect", "chat.send", "agent.wait", "sessions.abort"],
+            [
+                "connect", "chat.send", "agent.wait",
+                "sessions.abort", "sessions.abort", "sessions.abort",
+            ],
         )
         self.assertEqual(frames[0]["params"]["auth"]["token"], "test-secret")
         from importlib import metadata
@@ -915,4 +926,7 @@ class NativeClients(unittest.IsolatedAsyncioTestCase):
         except metadata.PackageNotFoundError:
             expected_version = "development"
         self.assertEqual(frames[0]["params"]["client"]["version"], expected_version)
-        self.assertEqual(frames[1]["params"]["sessionKey"], "main")
+        self.assertEqual(frames[1]["params"]["sessionKey"], "agent:writer:demo")
+        self.assertEqual(frames[3]["params"], {"runId": "run_ws", "key": "agent:writer:demo"})
+        self.assertEqual(frames[4]["params"], {"runId": "recovered", "key": "agent:writer:other"})
+        self.assertEqual(frames[5]["params"], {"runId": "unknown"})

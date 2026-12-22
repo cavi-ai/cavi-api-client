@@ -1120,7 +1120,7 @@ describe("agnostic HTTP API client package", () => {
           return { runId: "run_1", status: "completed" };
         }
         if (method === OPENCLAW_RPC_METHODS.sessionsAbort) {
-          expect(params).toEqual({ runId: "run_1" });
+          expect(params).toEqual({ runId: "run_1", key: "mobile-session-1" });
           return { ok: true, aborted: true };
         }
         throw new Error(`unexpected method: ${method}`);
