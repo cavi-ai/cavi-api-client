@@ -9,3 +9,4 @@ export * from "./capability-source.js";
 export * from "./capability-result.js";
 export * from "./capability-client.js";
 export * from "./run-wait.js";
+export * from "./batch-wait.js";

@@ -151,6 +151,7 @@ empty string, and throw `RunOutputMissing` for absent output. Run text prefers
 `createStreamTextCollector({ maxChars })` accumulates `message.delta` text and
 prefers an explicit terminal snapshot, including an empty string. Exceeding
 `maxChars` throws `InvalidRequest` and preserves the last accepted text.
+`waitForBatch` waits until an existing batch reports `resultsAvailable`.
 OpenClaw and Hermes `streamRun` calls end the subscription and return a
 `request-invalid` gap when the collector exceeds this limit.
 

@@ -206,6 +206,7 @@ export {
   type RunStreamOutcome,
 } from "./contracts/capability-client.js";
 export { waitForRun, type RunWaitOptions, type RunWaitResult } from "./contracts/run-wait.js";
+export { waitForBatch, type BatchWaitOptions, type BatchWaitResult } from "./contracts/batch-wait.js";
 export {
   createApiClient,
   type CreateApiClientOptions,

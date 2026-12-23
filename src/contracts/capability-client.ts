@@ -1,4 +1,4 @@
-import { ApiClientError, ApiClientErrorCode, isAuthError } from "../core/errors.js";
+import { ApiClientError, ApiClientErrorCode } from "../core/errors.js";
 import type { RuntimeRunErrorDetails } from "../core/runtime/run.js";
 import type {
   RuntimeClient,
@@ -39,10 +39,9 @@ import {
 import { fallbackGap } from "../core/gateway/envelope/envelope.js";
 import type { ContractGap } from "../core/gateway/envelope/types.js";
 import {
-  mergeCapabilitySupport,
   type ProviderCapabilityResolver,
-  type ResolvedProviderCapabilities,
 } from "./capability-source.js";
+import { createCapabilitySnapshot } from "./capability-snapshot.js";
 import type {
   CapabilityKey,
   CapabilityMap,
@@ -288,44 +287,26 @@ function isAbortError(error: unknown): boolean {
 export function createCapabilityClient(
   options: CreateCapabilityClientOptions,
 ): CapabilityClient {
-  const fallback: CapabilitySupport = options.fallbackSupports ?? {};
   const backends = options.backends ?? {};
+  const snapshot = createCapabilitySnapshot({
+    providerKind: options.providerKind,
+    fallbackSupports: options.fallbackSupports,
+    resolver: options.resolver,
+  });
 
-  let resolved: ResolvedProviderCapabilities | null = null;
-  let resolveAttempt: Promise<void> | null = null;
-  let resolveGeneration = 0;
   let controlPlanePromise: Promise<RuntimeControlClient> | null = null;
   let kanbanPromise: Promise<KanbanClient> | null = null;
 
   function ensureResolved(): Promise<void> {
-    if (!options.resolver) return Promise.resolve();
-    const generation = resolveGeneration;
-    resolveAttempt ??= options.resolver().then(
-      (result) => {
-        if (generation === resolveGeneration) resolved = result;
-      },
-      (error: unknown) => {
-        // Auth failures must surface; transport/backend failures degrade to
-        // the static fallback (graceful degradation is a contract).
-        if (isAuthError(error)) throw error;
-        if (generation === resolveGeneration) resolved = null;
-      },
-    );
-    return resolveAttempt;
+    return snapshot.ensureResolved();
   }
 
   function currentSupports(): CapabilitySupport {
-    return resolved
-      ? mergeCapabilitySupport(fallback, resolved.supports)
-      : fallback;
+    return snapshot.currentSupports();
   }
 
   function declaredDetail(key: CapabilityKey): string {
-    const fromFallback = fallback[key];
-    const fromRuntime = resolved?.supports[key];
-    if (fromRuntime !== undefined) return `runtime capabilities report ${key} = ${fromRuntime}`;
-    if (fromFallback !== undefined) return `static declaration has ${key} = ${fromFallback}`;
-    return `capability "${key}" is not declared`;
+    return snapshot.declaredDetail(key);
   }
 
   /**
@@ -636,14 +617,11 @@ export function createCapabilityClient(
 
     async getManifest(): Promise<TeamManifest | null> {
       await ensureResolved();
-      return resolved?.manifest ?? null;
+      return snapshot.getManifest();
     },
 
     async refreshCapabilities(): Promise<CapabilityMap> {
-      resolveGeneration += 1;
-      resolveAttempt = null;
-      resolved = null;
-      await ensureResolved();
+      await snapshot.refresh();
       return { providerKind: options.providerKind, supports: currentSupports() };
     },
 
@@ -837,7 +815,7 @@ export function createCapabilityClient(
         (options.resolver
           ? async () => {
               await ensureResolved();
-              const manifest = resolved?.manifest;
+              const manifest = snapshot.getManifest();
               if (!manifest) {
                 throw new ApiClientError("teams manifest unavailable", {
                   code: ApiClientErrorCode.BackendUnavailable,
