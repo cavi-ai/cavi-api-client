@@ -1,6 +1,6 @@
 """Ordered primary-thread observations for Managed Agents polling."""
 
-from .native import failure, record
+from .payload import failure, record
 
 
 def observe(events, max_output_bytes):

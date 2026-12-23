@@ -141,6 +141,34 @@ describe("GatewaySseRunEventProvider — HTTP failure carries status (F4)", () =
     expect((error as { status?: number }).status).toBe(500);
   });
 
+  it("rejects a poll payload for a different run id", async () => {
+    const fetchImpl = vi.fn(async (url: unknown) => {
+      if (String(url).endsWith("/events")) return new Response("not found", { status: 404 });
+      return new Response(
+        JSON.stringify({ run_id: "run_9", status: "completed", output: "other" }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    });
+    const provider = new GatewaySseRunEventProvider({
+      httpBase: "https://gateway.example",
+      authToken: "token",
+      clientId: "client-1",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    const events: RunStreamEvent[] = [];
+    const error = await new Promise<unknown>((resolve) => {
+      void provider.subscribe(
+        { runId: "run_2" },
+        { onEvent: (event) => events.push(event), onError: resolve, onComplete: () => undefined },
+      );
+    });
+    expect(error).toMatchObject({
+      code: "protocol_mismatch",
+      message: "run status polling returned a different run ID than requested",
+    });
+    expect(events).toEqual([]);
+  });
+
   it("preserves a 401 status so the facade classifier can rethrow it as auth (F4)", async () => {
     const fetchImpl = vi.fn(async () => new Response("", { status: 401 }));
     const provider = new GatewaySseRunEventProvider({

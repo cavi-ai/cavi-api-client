@@ -14,33 +14,14 @@ from uuid import uuid4
 
 import httpx
 
-from .errors import ApiClientError
+from .payload import failure, record
 from .wait import RunWaitResult, wait_for_run as _wait_for_run
 from . import paths
-
-
-def failure(
-    code: str, kind: str = "transport", status: int | None = None
-) -> ApiClientError:
-    return ApiClientError(
-        {
-            "message": "Runtime operation failed: " + code,
-            "code": code,
-            "type": kind,
-            "status": status,
-        }
-    )
 
 
 def required(value: Any, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise failure("validation_failed", "validation")
-    return value
-
-
-def record(value: Any) -> dict[str, Any]:
-    if not isinstance(value, dict):
-        raise failure("transport_protocol_error")
     return value
 
 

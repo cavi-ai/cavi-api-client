@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `createStreamTextCollector` collects `message.delta` text, prefers an explicit
+  terminal `run.completed` output snapshot, and rejects retained text above a
+  caller-supplied `maxChars` bound.
+
+### Fixed
+
+- Gateway poll fallback and SSE run events reject a payload whose `run_id`
+  differs from the subscribed run.
+- Native Python `managed_lifecycle` and `native` no longer import each other;
+  shared `failure` and `record` helpers live in `cavi_runtime.payload`.
+
 ## [0.23.1] - 2026-12-22
 
 ### Fixed
