@@ -123,8 +123,8 @@ export function createStreamTextCollector(
   let deltas: string | undefined;
   let terminal: string | undefined;
 
-  const assertBound = (value: string): void => {
-    if (value.length > maxChars) {
+  const assertBound = (length: number): void => {
+    if (length > maxChars) {
       throw new ApiClientError("Collected stream text exceeds maxChars", {
         type: ApiClientErrorType.Validation,
         code: ApiClientErrorCode.InvalidRequest,
@@ -135,13 +135,13 @@ export function createStreamTextCollector(
   return {
     onEvent(event) {
       if (event.event === RUN_STREAM_EVENT_NAMES.MESSAGE_DELTA) {
+        assertBound((deltas?.length ?? 0) + event.delta.length);
         deltas = (deltas ?? "") + event.delta;
-        assertBound(deltas);
         return;
       }
       if (event.event === RUN_STREAM_EVENT_NAMES.RUN_COMPLETED && typeof event.output === "string") {
+        assertBound(event.output.length);
         terminal = event.output;
-        assertBound(terminal);
       }
     },
     text() {

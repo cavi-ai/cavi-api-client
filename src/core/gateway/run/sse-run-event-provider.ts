@@ -464,9 +464,8 @@ function normalizeApprovalChoices(value: unknown): RunStreamApprovalChoice[] {
 }
 
 function boundRunId(observed: unknown, expected: string, source: string): string {
-  if (typeof observed !== "string" || !observed.trim()) return expected;
-  const runId = observed.trim();
-  if (runId !== expected) {
+  if (typeof observed !== "string" || observed === "") return expected;
+  if (observed !== expected) {
     throw protocolError(
       ApiClientErrorType.Transport,
       `${source} returned a different run ID than requested`,

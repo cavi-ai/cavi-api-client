@@ -134,10 +134,14 @@ describe("createStreamTextCollector", () => {
     })).toThrowError(expect.objectContaining({ code: "run_output_missing" }));
   });
 
-  it("rejects collected text that exceeds maxChars", () => {
+  it("retains the last accepted text when a delta or snapshot exceeds maxChars", () => {
     const collector = runtime.createStreamTextCollector({ maxChars: 4 });
     collector.onEvent({ event: "message.delta", runId: "stream-6", delta: "Hi" });
     expect(() => collector.onEvent({ event: "message.delta", runId: "stream-6", delta: "!!!" }))
       .toThrowError(expect.objectContaining({ code: "invalid_request" }));
+    expect(collector.text()).toBe("Hi");
+    expect(() => collector.onEvent({ event: "run.completed", runId: "stream-6", output: "Hello" }))
+      .toThrowError(expect.objectContaining({ code: "invalid_request" }));
+    expect(collector.text()).toBe("Hi");
   });
 });

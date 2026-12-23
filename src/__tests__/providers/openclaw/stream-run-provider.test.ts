@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createOpenClawRunEventStreamProvider } from "../../../providers/openclaw/stream-run-provider.js";
 import { createGatewayStreamRun } from "../../../providers/gateway-stream-run.js";
 import { createCapabilityClient } from "../../../contracts/capability-client.js";
+import { createStreamTextCollector } from "../../../core/runtime/run-results.js";
 import {
   RUN_STREAM_EVENT_NAMES,
   type RunStreamEvent,
@@ -55,6 +56,36 @@ async function waitFor(predicate: () => boolean, tries = 50): Promise<void> {
 }
 
 describe("createOpenClawRunEventStreamProvider", () => {
+  it("settles and unsubscribes when a terminal snapshot exceeds the collector bound", async () => {
+    const rpc = new FakeOpenClawRpc();
+    const runtime = fakeRuntime();
+    const provider = createOpenClawRunEventStreamProvider({
+      rpc: rpc as never,
+      connect: async () => undefined,
+    });
+    const client = createCapabilityClient({
+      providerKind: "openclaw",
+      runtime,
+      fallbackSupports: { runs: true, streaming: true },
+      streamRunBridge: createGatewayStreamRun({ runtime, createProvider: () => provider }),
+    });
+    const collector = createStreamTextCollector({ maxChars: 4 });
+    const onComplete = vi.fn();
+    const pending = client.streamRun({ input: "hi" }, { onEvent: collector.onEvent, onComplete });
+
+    await waitFor(() => rpc.stateListeners.size > 0);
+    rpc.emit("chat", {
+      runId: "run-1",
+      state: "final",
+      message: { role: "assistant", content: [{ type: "text", text: "Hello" }] },
+    });
+
+    await expect(pending).resolves.toMatchObject({ ok: false, gap: { reason: "request-invalid" } });
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(rpc.eventListeners.size).toBe(0);
+    expect(rpc.stateListeners.size).toBe(0);
+  });
+
   it("propagates connection loss as a terminal transport-disconnected settlement (F1)", async () => {
     const rpc = new FakeOpenClawRpc();
     const runtime = fakeRuntime("run-1");
