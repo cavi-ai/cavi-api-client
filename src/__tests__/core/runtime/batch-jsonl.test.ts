@@ -28,9 +28,16 @@ describe("iterateJsonlLines", () => {
       },
     });
     const lines = iterateJsonlLines(body);
-    await expect(lines.next()).resolves.toEqual({ value: '{"custom_id":"a"}', done: false });
+    await expect(lines.next()).resolves.toEqual({
+      value: { line: '{"custom_id":"a"}', lineNumber: 1 },
+      done: false,
+    });
     release();
-    await expect(lines.next()).resolves.toEqual({ value: '{"custom_id":"b"}', done: false });
+    await expect(lines.next()).resolves.toEqual({
+      value: { line: '{"custom_id":"b"}', lineNumber: 2 },
+      done: false,
+    });
+    await expect(lines.next()).resolves.toMatchObject({ done: true });
   });
 
   it("rejects a malformed object", () => {
@@ -39,11 +46,11 @@ describe("iterateJsonlLines", () => {
     );
   });
 
-  it("joins a line split across chunks", async () => {
-    const seen: string[] = [];
-    for await (const line of iterateJsonlLines(streamFrom(['{"a":', '1}\n']))) {
-      seen.push(line);
+  it("joins a trailing line split across chunks and counts blank lines", async () => {
+    const rows = [];
+    for await (const row of iterateJsonlLines(streamFrom(['\n{"a":', '1}']))) {
+      rows.push(row);
     }
-    expect(seen).toEqual(['{"a":1}']);
+    expect(rows).toEqual([{ line: '{"a":1}', lineNumber: 2 }]);
   });
 });

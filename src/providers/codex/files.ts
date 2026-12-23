@@ -67,16 +67,16 @@ export class CodexFilesClient extends BaseHttpApiClient {
     fileId: string,
     signal?: AbortSignal,
   ): Promise<ReadableStream<Uint8Array>> {
-    const response = await this.requestRaw(codexFileContentPath(fileId), {
+    const body = await this.requestBodyStream(codexFileContentPath(fileId), {
       method: "GET",
       ...(signal ? { signal } : {}),
     });
-    if (!response.body) {
+    if (!body) {
       throw new ApiClientError("codex-files: file content response has no body", {
         code: ApiClientErrorCode.TransportUnavailable,
       });
     }
-    return response.body;
+    return body;
   }
 
   retrieveFile(fileId: string): Promise<CodexFileObject> {

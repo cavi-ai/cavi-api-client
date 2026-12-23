@@ -141,15 +141,21 @@ export function parseOpenAIBatchOutput(
     if (!trimmed) continue;
     const parsed = parseJsonlRecord(trimmed, currentLineNumber, options);
     if (!parsed) continue;
-    const customId = typeof parsed.custom_id === "string" ? parsed.custom_id : "";
-    const response = isRecord(parsed.response) ? parsed.response : null;
-    const statusCode = response && typeof response.status_code === "number" ? response.status_code : undefined;
-    const bodyOk = response != null && isRecord(response.body);
-    if (parsed.error == null && statusCode !== undefined && statusCode >= 200 && statusCode < 300 && bodyOk) {
-      out.push({ customId, outcome: "succeeded", run: mapResponse(response!.body as OpenAIResponse) });
-    } else {
-      out.push({ customId, outcome: "errored", error: errorMessage(parsed.error ?? (response ? response.body : undefined)) });
-    }
+    out.push(mapOpenAIBatchResult(parsed, mapResponse));
   }
   return out;
+}
+
+export function mapOpenAIBatchResult(
+  parsed: Record<string, unknown>,
+  mapResponse: (response: OpenAIResponse) => RuntimeRunStatus,
+): RuntimeBatchResult {
+  const customId = typeof parsed.custom_id === "string" ? parsed.custom_id : "";
+  const response = isRecord(parsed.response) ? parsed.response : null;
+  const statusCode = response?.status_code;
+  if (parsed.error == null && typeof statusCode === "number" && statusCode >= 200 && statusCode < 300
+    && isRecord(response?.body)) {
+    return { customId, outcome: "succeeded", run: mapResponse(response.body as OpenAIResponse) };
+  }
+  return { customId, outcome: "errored", error: errorMessage(parsed.error ?? response?.body) };
 }

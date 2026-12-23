@@ -19,8 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   submitting it again. Attachment observes future events only. Abort stops
   local observation and does not cancel the backend run.
 - `iterateBatchResults` yields Codex and Claude batch results as JSONL lines
-  arrive. Existing `getBatchResults` array clients keep working. A malformed
-  line fails the iterator immediately.
+  arrive. Aborting or leaving iteration early closes the download. A malformed
+  line fails the iterator with its physical line number.
+- Client factories expose `attachRun` and `iterateBatchResults` through `CreatedCapabilityClient`.
+  Custom `CapabilityClient` implementations can omit these methods.
 - `createStreamTextCollector` collects `message.delta` text, prefers an explicit
   terminal `run.completed` output snapshot, and preserves the last accepted text
   if a delta or snapshot exceeds the caller-supplied `maxChars` bound.

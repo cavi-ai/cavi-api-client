@@ -238,9 +238,9 @@ export class ClaudeApiClient extends BaseHttpApiClient implements RuntimeClient 
     batchId: string,
     options?: { signal?: AbortSignal },
   ): Promise<AsyncIterable<RuntimeBatchResult>> {
-    let response: Response;
+    let body: ReadableStream<Uint8Array> | null;
     try {
-      response = await this.requestRaw(claudeMessageBatchResultsPath(batchId), {
+      body = await this.requestBodyStream(claudeMessageBatchResultsPath(batchId), {
         method: "GET",
         ...(options?.signal ? { signal: options.signal } : {}),
       });
@@ -253,17 +253,15 @@ export class ClaudeApiClient extends BaseHttpApiClient implements RuntimeClient 
       }
       throw error;
     }
-    if (!response.body) {
+    if (!body) {
       throw new ApiClientError("claude-sdk: batch results response has no body", {
         code: ApiClientErrorCode.TransportUnavailable,
       });
     }
-    const body = response.body;
+    const stream = body;
     return {
       async *[Symbol.asyncIterator]() {
-        let lineNumber = 0;
-        for await (const line of iterateJsonlLines(body, options?.signal)) {
-          lineNumber += 1;
+        for await (const { line, lineNumber } of iterateJsonlLines(stream, options?.signal)) {
           yield mapMessageBatchResult(
             parseJsonlObject(line, lineNumber, "claude-sdk"),
             mapAnthropicMessageToRunStatus,

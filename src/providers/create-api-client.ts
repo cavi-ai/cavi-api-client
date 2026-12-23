@@ -10,8 +10,8 @@ import type {
 } from "../core/runtime/capability-taxonomy.js";
 import {
   createCapabilityClient,
-  type CapabilityClient,
   type CapabilityClientBackends,
+  type CreatedCapabilityClient,
 } from "../contracts/capability-client.js";
 import type { ProviderCapabilityResolver } from "../contracts/capability-source.js";
 import type { RuntimeClient } from "../core/runtime/client.js";
@@ -417,7 +417,7 @@ function autoWire(
 export function createApiClient(
   provider: string,
   options: CreateApiClientOptions = {},
-): CapabilityClient {
+): CreatedCapabilityClient {
   const registry = options.registry ?? createBuiltInRuntimeProviderRegistry();
 
   const kind =

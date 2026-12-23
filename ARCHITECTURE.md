@@ -97,8 +97,9 @@ throw typed errors. The application facade represents known failures as gaps.
 Above those tiers sits a single front door. `createApiClient(provider, options)`
 (`src/providers/create-api-client.ts`) resolves the provider, constructs its
 runtime client, auto-wires the capability resolver and gateway backends from
-`baseUrl`/`webSocketUrl`, and returns a `CapabilityClient` — a facade on which
-every capability accessor exists for every provider. Gating moves from method
+`baseUrl`/`webSocketUrl`, and returns a `CreatedCapabilityClient` with every
+capability accessor present. Custom `CapabilityClient` implementations may omit
+`attachRun` and `iterateBatchResults`. Gating moves from method
 presence into the return value: each call resolves a `CapabilityResult`, either
 `{ ok: true, data, source: "live" }` or `{ ok: false, data: null, gap }` carrying
 the same `ContractGap` vocabulary the degradation envelope uses. This is the

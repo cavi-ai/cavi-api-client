@@ -159,9 +159,14 @@ OpenClaw run without submitting it again. Hermes requires `sessionKey`.
 Attachment observes future events only. Abort stops local observation and
 does not cancel the backend run. Providers without attachment resolve
 `ok: false`.
-`iterateBatchResults(batchId)` yields Codex and Claude batch results as
-JSONL lines arrive. `getBatchResults` still returns the full array. A
-malformed line fails the iterator immediately.
+`iterateBatchResults(batchId, { signal })` yields Codex and Claude batch
+results as JSONL lines arrive. Aborting ends the active request. During
+iteration, aborts and request timeouts reject the pending read. Exiting the
+loop early closes the download. A malformed row fails the iterator with its
+physical line number. `getBatchResults` returns the full array.
+`attachRun` and `iterateBatchResults` are required on the factory return
+type, `CreatedCapabilityClient` from `@cavi-ai/api-client/contracts`.
+They are optional on `CapabilityClient`.
 OpenClaw and Hermes `streamRun` calls end the subscription and return a
 `request-invalid` gap when the collector exceeds this limit.
 

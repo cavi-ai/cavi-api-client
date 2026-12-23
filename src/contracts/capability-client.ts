@@ -170,7 +170,7 @@ export interface CapabilityClient {
    * OpenClaw observe future events only. Abort stops local observation and
    * does not cancel the backend run.
    */
-  attachRun(
+  attachRun?(
     runId: string,
     handlers: RunEventStreamHandlers,
     options?: AttachRunOptions,
@@ -183,7 +183,7 @@ export interface CapabilityClient {
    * Opt-in incremental batch results. Existing `getBatchResults` array clients
    * keep working. A malformed JSONL line fails the iterator immediately.
    */
-  iterateBatchResults(
+  iterateBatchResults?(
     batchId: string,
     options?: { signal?: AbortSignal },
   ): Promise<CapabilityResult<AsyncIterable<RuntimeBatchResult>>>;
@@ -203,6 +203,10 @@ export interface CapabilityClient {
   readonly wiki: CapabilityGated<GatewayWikiClient>;
   readonly agentConfig: CapabilityGated<GatewayAgentConfigClient>;
 }
+
+/** Capability facade returned by the package's client factories. */
+export type CreatedCapabilityClient = CapabilityClient &
+  Required<Pick<CapabilityClient, "attachRun" | "iterateBatchResults">>;
 
 type LazyAsync<T> = T | (() => T | Promise<T>);
 
@@ -304,7 +308,7 @@ async function resolveLazy<T>(value: LazyAsync<T>): Promise<T> {
 
 export function createCapabilityClient(
   options: CreateCapabilityClientOptions,
-): CapabilityClient {
+): CreatedCapabilityClient {
   const backends = options.backends ?? {};
   const snapshot = createCapabilitySnapshot({
     providerKind: options.providerKind,
