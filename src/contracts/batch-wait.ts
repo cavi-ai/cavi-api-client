@@ -10,7 +10,7 @@ export type BatchWaitOptions = RunWaitOptions;
 /** Every stopped wait retains its last observed batch and retrieval attempt count. */
 export type BatchWaitResult =
   | {
-    reason: "ready" | "poll-limit" | "timeout" | "aborted";
+    reason: "ready" | "failed" | "poll-limit" | "timeout" | "aborted";
     batch: RuntimeBatchStatus;
     polls: number;
   }
@@ -52,13 +52,15 @@ function observeOrStop<T>(
   });
 }
 
-function resultsReady(batch: RuntimeBatchStatus): boolean {
-  return batch.resultsAvailable === true;
+function batchWaitOutcome(batch: RuntimeBatchStatus): "ready" | "failed" | undefined {
+  if (batch.resultsAvailable === true) return "ready";
+  if (batch.status === "failed") return "failed";
 }
 
 /**
- * Wait until an existing batch reports `resultsAvailable`. Local abort and
- * timeout do not cancel the batch, submit work, or dispose the client.
+ * Wait until an existing batch reports `resultsAvailable` or fails without
+ * results. Local abort and timeout do not cancel the batch, submit work, or
+ * dispose the client.
  * An observation for a different batch id is a protocol error.
  */
 export async function waitForBatch(
@@ -74,7 +76,8 @@ export async function waitForBatch(
       type: ApiClientErrorType.Validation, code: ApiClientErrorCode.InvalidRequest,
     });
   }
-  if (resultsReady(initialBatch)) return { reason: "ready", batch: initialBatch, polls: 0 };
+  const initialOutcome = batchWaitOutcome(initialBatch);
+  if (initialOutcome) return { reason: initialOutcome, batch: initialBatch, polls: 0 };
   if (signal?.aborted) return { reason: "aborted", batch: initialBatch, polls: 0 };
   if (maxPolls === 0) return { reason: "poll-limit", batch: initialBatch, polls: 0 };
   if (maxWaitMs === 0) return { reason: "timeout", batch: initialBatch, polls: 0 };
@@ -96,7 +99,8 @@ export async function waitForBatch(
     if (signal?.aborted) callerAbort();
     while (true) {
       if (controller.signal.aborted) return { reason: interruption ?? "aborted", batch, polls };
-      if (resultsReady(batch)) return { reason: "ready", batch, polls };
+      const outcome = batchWaitOutcome(batch);
+      if (outcome) return { reason: outcome, batch, polls };
       if (polls >= maxPolls) return { reason: "poll-limit", batch, polls };
       await pause(pollIntervalMs, controller.signal);
       if (controller.signal.aborted) return { reason: interruption ?? "aborted", batch, polls };

@@ -12,13 +12,31 @@ describe("waitForBatch", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("returns immediately when results are already available", async () => {
-    const batch = Object.freeze({ batch_id: "batch-1", status: "completed", resultsAvailable: true });
+  it.each(["completed", "failed"])("returns ready for a %s batch with results", async (status) => {
+    const batch = Object.freeze({ batch_id: "batch-1", status, resultsAvailable: true });
     const getBatch = vi.fn();
     expect(await contracts.waitForBatch({ getBatch }, batch)).toEqual({
       reason: "ready", batch, polls: 0,
     });
     expect(getBatch).not.toHaveBeenCalled();
+  });
+
+  it("returns immediately for an initially failed batch without results", async () => {
+    const batch = Object.freeze({ batch_id: "batch-1", status: "failed", resultsAvailable: false });
+    const getBatch = vi.fn();
+    expect(await contracts.waitForBatch({ getBatch }, batch, { maxPolls: 0 })).toEqual({
+      reason: "failed", batch, polls: 0,
+    });
+    expect(getBatch).not.toHaveBeenCalled();
+  });
+
+  it("stops polling when a batch fails without results", async () => {
+    const failed = Object.freeze({ batch_id: "batch-1", status: "failed", resultsAvailable: false });
+    const getBatch = vi.fn().mockResolvedValue(live(failed));
+    const pending = contracts.waitForBatch({ getBatch }, initial, { maxPolls: 2, pollIntervalMs: 10 });
+    await vi.advanceTimersByTimeAsync(20);
+    expect(await pending).toEqual({ reason: "failed", batch: failed, polls: 1 });
+    expect(getBatch.mock.calls).toEqual([["batch-1"]]);
   });
 
   it("polls an in-progress batch until results are available", async () => {
