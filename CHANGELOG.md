@@ -12,9 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `waitForBatch` waits until an existing batch reports `resultsAvailable` or
+  fails without results. It leaves submission, cancellation, and disposal to
+  the caller.
 - `createStreamTextCollector` collects `message.delta` text, prefers an explicit
   terminal `run.completed` output snapshot, and preserves the last accepted text
   if a delta or snapshot exceeds the caller-supplied `maxChars` bound.
+
+### Changed
+
+- Capability maps, manifests, refresh, and operation gates read one internal
+  snapshot. Buffered and streamed SSE parsing share one framing cursor.
 
 ### Fixed
 

@@ -120,6 +120,9 @@ mark that output as partial rather than treating it as a completed answer.
 
 ## Bound a background wait and keep its last observation
 
+`waitForBatch` uses the same local budgets to wait until `getBatch` reports
+`resultsAvailable`. It does not submit, cancel, or dispose the client.
+
 `waitForRun` is available from the root and `@cavi-ai/api-client/contracts`.
 It accepts a configured facade and an existing run. Start work once, persist
 its ID with its application owner, and pass the successful start result's

@@ -182,6 +182,19 @@ describe("core SSE stream helpers", () => {
     expect(getEventListeners(right.signal, "abort")).toHaveLength(0);
   });
 
+  it("returns the same complete messages from buffered and streamed input", async () => {
+    const text = "data: one\n\ndata: two\r\n\r\ndata: leftover";
+    const buffered: string[] = [];
+    const streamed: string[] = [];
+    const rest = drainSseMessages(text, (message) => buffered.push(message.data));
+    await consumeSseStream(streamFromText(text), new AbortController().signal, (message) => {
+      streamed.push(message.data);
+    });
+    expect(buffered).toEqual(["one", "two"]);
+    expect(streamed).toEqual(["one", "two", "leftover"]);
+    expect(rest).toBe("data: leftover");
+  });
+
   it("recognizes SSE content types", () => {
     expect(isSseContentType("text/event-stream")).toBe(true);
     expect(isSseContentType("text/event-stream; charset=utf-8")).toBe(true);

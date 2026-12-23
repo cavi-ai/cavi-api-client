@@ -216,6 +216,9 @@ const APPROVED_ROOT_RUN_WAIT_ADDITIONS = [
   "waitForRun",
   "RunWaitOptions",
   "RunWaitResult",
+  "waitForBatch",
+  "BatchWaitOptions",
+  "BatchWaitResult",
 ] as const;
 const APPROVED_ROOT_RUN_DIAGNOSTIC_ADDITIONS = ["RuntimeRunErrorDetails"] as const;
 const BUILT_IN_ERROR_BASES = new Set([
