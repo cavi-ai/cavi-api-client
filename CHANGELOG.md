@@ -10,6 +10,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `createStreamTextCollector` collects `message.delta` text, prefers an explicit
+  terminal `run.completed` output snapshot, and preserves the last accepted text
+  if a delta or snapshot exceeds the caller-supplied `maxChars` bound.
+
+### Fixed
+
+- Gateway poll fallback and SSE run events compare supplied run IDs exactly.
+- OpenClaw and Hermes streaming calls close their subscriptions when a consumer's
+  event callback throws.
+- Native Python `managed_lifecycle` and `native` no longer import each other;
+  shared `failure` and `record` helpers live in `cavi_runtime.payload`.
+
 ## [0.23.1] - 2026-12-22
 
 ### Fixed

@@ -143,11 +143,16 @@ compatible with the pinned release.
 ## Result helpers (0.19.0)
 
 The root and `core/runtime` export `requireCompletedRun`, `requireRunText`,
-`requireCompletedStream`, and `requireStreamText`. Completion helpers return
-the original object with a narrowed completion state and preserve extra fields.
-Text helpers require completion, accept an explicit empty string, and throw
-`RunOutputMissing` for absent output. Run text prefers `output` over legacy
-`response`; stream text consumes caller-collected `output`.
+`requireCompletedStream`, `requireStreamText`, and `createStreamTextCollector`.
+Completion helpers return the original object with a narrowed completion state
+and preserve extra fields. Text helpers require completion, accept an explicit
+empty string, and throw `RunOutputMissing` for absent output. Run text prefers
+`output` over legacy `response`; stream text consumes caller-collected `output`.
+`createStreamTextCollector({ maxChars })` accumulates `message.delta` text and
+prefers an explicit terminal snapshot, including an empty string. Exceeding
+`maxChars` throws `InvalidRequest` and preserves the last accepted text.
+OpenClaw and Hermes `streamRun` calls end the subscription and return a
+`request-invalid` gap when the collector exceeds this limit.
 
 Failed and cancelled outcomes use `RunFailed` and `RunCancelled`. All other
 uncompleted outcomes use `RunIncomplete`, including unknown states, null

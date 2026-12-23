@@ -279,9 +279,7 @@ export class GatewaySseRunEventProvider implements RunEventStreamProvider {
         throw invalidJsonError(ApiClientErrorType.Http, `run status polling returned invalid JSON: ${text.slice(0, 240)}`);
       }
       const status = typeof payload.status === "string" ? payload.status : "";
-      const resolvedRunId = typeof payload.run_id === "string" && payload.run_id.trim()
-        ? payload.run_id
-        : runId;
+      const resolvedRunId = boundRunId(payload.run_id, runId, "run status polling");
       const at = parseTimestamp(payload.timestamp);
       if (status === "completed") {
         const tokens = payload.usage ? normalizeRuntimeUsage(payload.usage, "gateway") : undefined;
@@ -335,9 +333,7 @@ function emitFromRaw(
   handlers: RunEventStreamHandlers,
 ): void {
   const eventName = typeof raw.event === "string" ? raw.event : "";
-  const runId = typeof raw.run_id === "string" && raw.run_id.trim()
-    ? raw.run_id
-    : defaultRunId;
+  const runId = boundRunId(raw.run_id, defaultRunId, "run event stream");
   const at = parseTimestamp(raw.timestamp);
 
   if (eventName === RUN_STREAM_EVENT_NAMES.MESSAGE_DELTA) {
@@ -465,6 +461,17 @@ function normalizeApprovalChoices(value: unknown): RunStreamApprovalChoice[] {
     }
   }
   return out.length > 0 ? out : ["once", "session", "always", "deny"];
+}
+
+function boundRunId(observed: unknown, expected: string, source: string): string {
+  if (typeof observed !== "string" || observed === "") return expected;
+  if (observed !== expected) {
+    throw protocolError(
+      ApiClientErrorType.Transport,
+      `${source} returned a different run ID than requested`,
+    );
+  }
+  return expected;
 }
 
 function mergeHeaders(

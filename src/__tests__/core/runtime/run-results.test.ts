@@ -98,6 +98,50 @@ describe("opt-in run result helpers", () => {
     expect(root.requireRunText).toBe(runtime.requireRunText);
     expect(root.requireCompletedStream).toBe(runtime.requireCompletedStream);
     expect(root.requireStreamText).toBe(runtime.requireStreamText);
+    expect(root.createStreamTextCollector).toBe(runtime.createStreamTextCollector);
     expect(root.requireCompletedRun).toBeTypeOf("function");
+  });
+});
+
+describe("createStreamTextCollector", () => {
+  it("prefers an explicit empty terminal snapshot over accumulated deltas", () => {
+    const collector = runtime.createStreamTextCollector({ maxChars: 32 });
+    collector.onEvent({ event: "message.delta", runId: "stream-3", delta: "Hello" });
+    collector.onEvent({ event: "run.completed", runId: "stream-3", output: "" });
+    expect(collector.text()).toBe("");
+    expect(runtime.requireStreamText({ runId: "stream-3", outcome: "completed", output: collector.text() })).toBe("");
+  });
+
+  it("returns accumulated deltas when the completed event has no output", () => {
+    const collector = runtime.createStreamTextCollector({ maxChars: 32 });
+    collector.onEvent({ event: "message.delta", runId: "stream-4", delta: "Hel" });
+    collector.onEvent({ event: "message.delta", runId: "stream-4", delta: "lo" });
+    collector.onEvent({ event: "run.completed", runId: "stream-4" });
+    expect(collector.text()).toBe("Hello");
+  });
+
+  it("leaves a tool-only run without collected text", () => {
+    const collector = runtime.createStreamTextCollector({ maxChars: 32 });
+    collector.onEvent({
+      event: "tool.call.completed",
+      runId: "stream-5",
+      toolCall: { id: "t1", name: "lookup", status: "completed" },
+    });
+    collector.onEvent({ event: "run.completed", runId: "stream-5" });
+    expect(collector.text()).toBeUndefined();
+    expect(() => runtime.requireStreamText({
+      runId: "stream-5", outcome: "completed", output: collector.text(),
+    })).toThrowError(expect.objectContaining({ code: "run_output_missing" }));
+  });
+
+  it("retains the last accepted text when a delta or snapshot exceeds maxChars", () => {
+    const collector = runtime.createStreamTextCollector({ maxChars: 4 });
+    collector.onEvent({ event: "message.delta", runId: "stream-6", delta: "Hi" });
+    expect(() => collector.onEvent({ event: "message.delta", runId: "stream-6", delta: "!!!" }))
+      .toThrowError(expect.objectContaining({ code: "invalid_request" }));
+    expect(collector.text()).toBe("Hi");
+    expect(() => collector.onEvent({ event: "run.completed", runId: "stream-6", output: "Hello" }))
+      .toThrowError(expect.objectContaining({ code: "invalid_request" }));
+    expect(collector.text()).toBe("Hi");
   });
 });

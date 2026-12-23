@@ -28,9 +28,9 @@ export type GatewayStreamRunBridge = (
 /**
  * The gateway half of the unified `streamRun`: start the run through the
  * gateway runtime, subscribe to its run-event stream, forward canonical
- * events, and settle on the terminal lifecycle event or onComplete
- * (run.failed is an EVENT — the bridge only rejects on validation and
- * transport-level start failures, which the facade classifies into gaps).
+ * events, and settle on the terminal lifecycle event or onComplete.
+ * `run.failed` is a lifecycle event. A throw from the consumer's `onEvent`
+ * rejects the bridge and disposes the subscription.
  *
  * `onError` is treated as TERMINAL by default (matching the SSE provider's
  * contract: onError and onComplete are mutually exclusive and either ends the
@@ -105,7 +105,12 @@ export function createGatewayStreamRun(params: {
               // Drop everything after settle: a terminal frame racing an
               // abort/error settle must not forward or fire onComplete (I2).
               if (settled) return;
-              handlers.onEvent(event);
+              try {
+                handlers.onEvent(event);
+              } catch (error) {
+                finish(toError(error));
+                return;
+              }
               if (TERMINAL_EVENTS.has(event.event)) {
                 fireComplete();
                 finish();

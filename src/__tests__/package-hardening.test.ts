@@ -208,6 +208,9 @@ const APPROVED_ROOT_RUN_RESULT_ADDITIONS = [
   "requireRunText",
   "requireCompletedStream",
   "requireStreamText",
+  "createStreamTextCollector",
+  "StreamTextCollector",
+  "StreamTextCollectorOptions",
 ] as const;
 const APPROVED_ROOT_RUN_WAIT_ADDITIONS = [
   "waitForRun",

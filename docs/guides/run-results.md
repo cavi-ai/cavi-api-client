@@ -16,6 +16,7 @@ Import them from `@cavi-ai/api-client` or `@cavi-ai/api-client/core/runtime`.
 | `requireRunText(run)` | Text from `output`, falling back to legacy `response` | Completion and supplied text |
 | `requireCompletedStream(stream)` | The original object, with `outcome` narrowed to `"completed"` | Observed stream completion; text is optional |
 | `requireStreamText(stream)` | Caller-collected `output` | Stream completion and supplied text |
+| `createStreamTextCollector({ maxChars })` | `{ onEvent, text }` | Caller-supplied character bound |
 
 The completion/text helpers retain the original input in an error's `cause`. Completion
 helpers preserve extra fields and object identity. They do not poll, retry,
@@ -62,7 +63,8 @@ unchanged. A successful answer carries its run identity and normalized usage.
 The collector below passes normalized deltas to your application and gives
 `requireStreamText` a terminal output snapshot, or accumulated deltas when no
 snapshot was supplied. A snapshot replaces the deltas rather than duplicating
-them. Download [stream-answer.ts](../../examples/stream-answer.ts).
+them. `createStreamTextCollector({ maxChars })` implements that accumulation
+with a retained-text bound. Download [stream-answer.ts](../../examples/stream-answer.ts).
 
 ```ts
 import { requireStreamText, type CapabilityClient, type RuntimeUsage, type StreamRunBody } from "@cavi-ai/api-client";

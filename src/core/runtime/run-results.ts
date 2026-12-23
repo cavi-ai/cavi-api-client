@@ -1,5 +1,6 @@
 import { ApiClientError, ApiClientErrorCode, ApiClientErrorType } from "../errors.js";
 import type { RuntimeRunStatus } from "./run.js";
+import { RUN_STREAM_EVENT_NAMES, type RunStreamEvent } from "./run-stream.js";
 
 function outcomeErrorCode(outcome: string | null): ApiClientErrorCode {
   if (outcome === "failed") return ApiClientErrorCode.RunFailed;
@@ -85,4 +86,66 @@ export function requireStreamText<T extends { runId: string | null; outcome: str
     });
   }
   return completed.output;
+}
+
+export type StreamTextCollectorOptions = Readonly<{
+  /** Maximum retained characters for deltas or a terminal snapshot. */
+  maxChars: number;
+}>;
+
+export type StreamTextCollector = {
+  /** Observe canonical stream events. Tool, approval, and failure events are ignored. */
+  onEvent(event: RunStreamEvent): void;
+  /**
+   * Terminal `output` when the completed event supplied a string, otherwise
+   * accumulated deltas. `undefined` means no text was observed. An explicit
+   * empty terminal snapshot is preserved.
+   */
+  text(): string | undefined;
+};
+
+/**
+ * Collect ordered `message.delta` text and prefer a terminal `run.completed`
+ * output snapshot. This helper performs no transport operations and does not
+ * decide stream completion; pass `text()` to `requireStreamText` after the
+ * facade reports a completed outcome.
+ */
+export function createStreamTextCollector(
+  options: StreamTextCollectorOptions,
+): StreamTextCollector {
+  if (!Number.isSafeInteger(options.maxChars) || options.maxChars < 1) {
+    throw new ApiClientError("maxChars must be a positive safe integer", {
+      type: ApiClientErrorType.Validation,
+      code: ApiClientErrorCode.InvalidRequest,
+    });
+  }
+  const maxChars = options.maxChars;
+  let deltas: string | undefined;
+  let terminal: string | undefined;
+
+  const assertBound = (length: number): void => {
+    if (length > maxChars) {
+      throw new ApiClientError("Collected stream text exceeds maxChars", {
+        type: ApiClientErrorType.Validation,
+        code: ApiClientErrorCode.InvalidRequest,
+      });
+    }
+  };
+
+  return {
+    onEvent(event) {
+      if (event.event === RUN_STREAM_EVENT_NAMES.MESSAGE_DELTA) {
+        assertBound((deltas?.length ?? 0) + event.delta.length);
+        deltas = (deltas ?? "") + event.delta;
+        return;
+      }
+      if (event.event === RUN_STREAM_EVENT_NAMES.RUN_COMPLETED && typeof event.output === "string") {
+        assertBound(event.output.length);
+        terminal = event.output;
+      }
+    },
+    text() {
+      return terminal ?? deltas;
+    },
+  };
 }

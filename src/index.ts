@@ -90,6 +90,9 @@ export {
   requireRunText,
   requireCompletedStream,
   requireStreamText,
+  createStreamTextCollector,
+  type StreamTextCollector,
+  type StreamTextCollectorOptions,
 } from "./core/runtime/run-results.js";
 export {
   estimateUsageCost,

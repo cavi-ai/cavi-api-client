@@ -28,12 +28,13 @@ describe("GatewaySseRunEventProvider — usage normalization (F6)", () => {
     expect(getEventListeners(caller.signal, "abort")).toHaveLength(0);
   });
 
-  it("populates normalized tokens on a live SSE run.completed event", async () => {
+  it("preserves the exact run ID and populates normalized tokens on a live SSE completion", async () => {
+    const runId = "run_1 ";
     const fetchImpl = vi.fn(async () =>
       new Response(
         `data: ${JSON.stringify({
           event: RUN_STREAM_EVENT_NAMES.RUN_COMPLETED,
-          run_id: "run_1",
+          run_id: runId,
           output: "done",
           usage: { input_tokens: 70, output_tokens: 30 },
         })}\n\n`,
@@ -50,7 +51,7 @@ describe("GatewaySseRunEventProvider — usage normalization (F6)", () => {
     const events: RunStreamEvent[] = [];
     await new Promise<void>((resolve, reject) => {
       void provider.subscribe(
-        { runId: "run_1" },
+        { runId },
         { onEvent: (e) => events.push(e), onError: reject, onComplete: resolve },
       );
     });
@@ -58,7 +59,7 @@ describe("GatewaySseRunEventProvider — usage normalization (F6)", () => {
     expect(events).toEqual([
       {
         event: RUN_STREAM_EVENT_NAMES.RUN_COMPLETED,
-        runId: "run_1",
+        runId,
         output: "done",
         usage: { inputTokens: 70, outputTokens: 30, totalTokens: 100, raw: { input_tokens: 70, output_tokens: 30 } },
         at: undefined,
@@ -139,6 +140,34 @@ describe("GatewaySseRunEventProvider — HTTP failure carries status (F4)", () =
       );
     });
     expect((error as { status?: number }).status).toBe(500);
+  });
+
+  it.each(["run_9", "run_2 ", " "])("rejects a poll payload for run ID %j when subscribed to run_2", async (runId) => {
+    const fetchImpl = vi.fn(async (url: unknown) => {
+      if (String(url).endsWith("/events")) return new Response("not found", { status: 404 });
+      return new Response(
+        JSON.stringify({ run_id: runId, status: "completed", output: "other" }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    });
+    const provider = new GatewaySseRunEventProvider({
+      httpBase: "https://gateway.example",
+      authToken: "token",
+      clientId: "client-1",
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    const events: RunStreamEvent[] = [];
+    const error = await new Promise<unknown>((resolve) => {
+      void provider.subscribe(
+        { runId: "run_2" },
+        { onEvent: (event) => events.push(event), onError: resolve, onComplete: () => resolve(undefined) },
+      );
+    });
+    expect(error).toMatchObject({
+      code: "protocol_mismatch",
+      message: "run status polling returned a different run ID than requested",
+    });
+    expect(events).toEqual([]);
   });
 
   it("preserves a 401 status so the facade classifier can rethrow it as auth (F4)", async () => {
