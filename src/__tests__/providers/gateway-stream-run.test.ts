@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  createGatewayAttachRun,
   createGatewayStreamRun,
   requireGatewaySessionKey,
 } from "../../providers/gateway-stream-run.js";
@@ -287,14 +288,27 @@ describe("createGatewayStreamRun", () => {
   });
 });
 
+describe("createGatewayAttachRun", () => {
+  it("subscribes by run id without starting a run", async () => {
+    const provider = scriptedProvider([
+      { event: RUN_STREAM_EVENT_NAMES.RUN_COMPLETED, runId: "run-7" },
+    ]);
+    const attach = createGatewayAttachRun({ createProvider: () => provider });
+    const seen: string[] = [];
+    await attach("run-7", { onEvent: (event) => seen.push(event.event) });
+    expect(seen).toEqual([RUN_STREAM_EVENT_NAMES.RUN_COMPLETED]);
+    expect(provider.disposed).toBe(true);
+  });
+});
+
 describe("requireGatewaySessionKey", () => {
   it("accepts sessionKey, session_key, or session_id", () => {
-    expect(requireGatewaySessionKey({ input: "x", sessionKey: "k1" } as never)).toBe("k1");
-    expect(requireGatewaySessionKey({ input: "x", session_key: "k2" } as never)).toBe("k2");
-    expect(requireGatewaySessionKey({ input: "x", session_id: "k3" } as never)).toBe("k3");
+    expect(requireGatewaySessionKey({ sessionKey: "k1" })).toBe("k1");
+    expect(requireGatewaySessionKey({ session_key: "k2" })).toBe("k2");
+    expect(requireGatewaySessionKey({ session_id: "k3" })).toBe("k3");
   });
 
   it("throws CapabilityCallRejected when absent (classifies to request-invalid)", () => {
-    expect(() => requireGatewaySessionKey({ input: "x" })).toThrow(CapabilityCallRejected);
+    expect(() => requireGatewaySessionKey({})).toThrow(CapabilityCallRejected);
   });
 });

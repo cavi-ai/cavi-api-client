@@ -24,7 +24,8 @@ import {
   claudeMessageBatchCancelPath,
   claudeMessageBatchResultsPath,
 } from "./paths.js";
-import { mapMessageBatch, parseMessageBatchResults } from "./batch.js";
+import { mapMessageBatch, mapMessageBatchResult, parseMessageBatchResults } from "./batch.js";
+import { iterateJsonlLines, parseJsonlObject } from "../../core/runtime/batch-jsonl.js";
 import { consumeSseStream } from "../../core/sse/index.js";
 import { RUN_STREAM_EVENT_NAMES, type RunEventStreamHandlers } from "../../core/runtime/run-stream.js";
 import { mapAnthropicStreamEvent, readAnthropicRunId, readAnthropicStreamUsage } from "./stream.js";
@@ -231,6 +232,43 @@ export class ClaudeApiClient extends BaseHttpApiClient implements RuntimeClient 
       throw error;
     }
     return parseMessageBatchResults(text, mapAnthropicMessageToRunStatus);
+  }
+
+  async iterateBatchResults(
+    batchId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<AsyncIterable<RuntimeBatchResult>> {
+    let body: ReadableStream<Uint8Array> | null;
+    try {
+      body = await this.requestBodyStream(claudeMessageBatchResultsPath(batchId), {
+        method: "GET",
+        ...(options?.signal ? { signal: options.signal } : {}),
+      });
+    } catch (error) {
+      if (error instanceof HttpApiError && error.status === 404) {
+        throw new ApiClientError(
+          `claude-sdk: batch ${batchId} results are not available yet — poll getBatch until resultsAvailable is true`,
+          { code: ApiClientErrorCode.EndpointNotFound },
+        );
+      }
+      throw error;
+    }
+    if (!body) {
+      throw new ApiClientError("claude-sdk: batch results response has no body", {
+        code: ApiClientErrorCode.TransportUnavailable,
+      });
+    }
+    const stream = body;
+    return {
+      async *[Symbol.asyncIterator]() {
+        for await (const { line, lineNumber } of iterateJsonlLines(stream, options?.signal)) {
+          yield mapMessageBatchResult(
+            parseJsonlObject(line, lineNumber, "claude-sdk"),
+            mapAnthropicMessageToRunStatus,
+          );
+        }
+      },
+    };
   }
 
 }

@@ -1,3 +1,6 @@
+import { once } from "node:events";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vitest";
 import { ClaudeApiClient } from "../../../providers/claude/client";
 
@@ -61,5 +64,55 @@ describe("ClaudeApiClient batch", () => {
       fetchImpl: router(() => new Response("not found", { status: 404 })),
     });
     await expect(client.getBatchResults("b")).rejects.toThrow(/not available/);
+  });
+
+  it("iterateBatchResults yields the first custom ID before the final JSONL line", async () => {
+    const first = JSON.stringify({
+      custom_id: "a",
+      result: { type: "succeeded", message: { id: "m", model: "x", stop_reason: "end_turn", content: [{ type: "text", text: "ok" }] } },
+    });
+    const second = JSON.stringify({
+      custom_id: "b",
+      result: { type: "succeeded", message: { id: "m2", model: "x", stop_reason: "end_turn", content: [{ type: "text", text: "later" }] } },
+    });
+    let releaseSecond!: () => void;
+    const secondGate = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    let secondWritten = false;
+    const server = createServer((request, response) => {
+      request.resume();
+      if (request.url === "/v1/messages/batches/b/results") {
+        response.writeHead(200, { "content-type": "application/x-jsonl" });
+        response.write(`${first}\n`);
+        void secondGate.then(() => {
+          secondWritten = true;
+          response.end(`${second}\n`);
+        });
+        return;
+      }
+      response.writeHead(404).end("not found");
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      const { port } = server.address() as AddressInfo;
+      const client = new ClaudeApiClient({
+        apiKey: "k",
+        baseUrl: `http://127.0.0.1:${port}`,
+      });
+      const iterable = await client.iterateBatchResults("b");
+      const iterator = iterable[Symbol.asyncIterator]();
+      const firstResult = await iterator.next();
+      expect(firstResult.value).toMatchObject({ customId: "a", outcome: "succeeded" });
+      expect(secondWritten).toBe(false);
+      releaseSecond();
+      const secondResult = await iterator.next();
+      expect(secondResult.value).toMatchObject({ customId: "b", outcome: "succeeded" });
+    } finally {
+      releaseSecond();
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });

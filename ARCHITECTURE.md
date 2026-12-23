@@ -89,7 +89,7 @@ See [Python runtime access](docs/guides/python-runtime.md).
 The contract is tiered. **`RuntimeClient`** is the universal surface every
 provider implements — `getRuntimeCapabilities`, `startRun`, optional
 `getRun`/`cancelRun`, optional `streamRun`, and an optional batch surface
-(`submitBatch`/`getBatch`/`cancelBatch`/`getBatchResults`). **`GatewayApiClient`** extends it for
+(`submitBatch`/`getBatch`/`cancelBatch`/`getBatchResults`/`iterateBatchResults`). **`GatewayApiClient`** extends it for
 gateway backends, adding teams, kanban, workspace, and operator surfaces. Each
 provider declares a capability profile; raw calls to unsupported surfaces can
 throw typed errors. The application facade represents known failures as gaps.
@@ -97,8 +97,9 @@ throw typed errors. The application facade represents known failures as gaps.
 Above those tiers sits a single front door. `createApiClient(provider, options)`
 (`src/providers/create-api-client.ts`) resolves the provider, constructs its
 runtime client, auto-wires the capability resolver and gateway backends from
-`baseUrl`/`webSocketUrl`, and returns a `CapabilityClient` — a facade on which
-every capability accessor exists for every provider. Gating moves from method
+`baseUrl`/`webSocketUrl`, and returns a `CreatedCapabilityClient` with every
+capability accessor present. Custom `CapabilityClient` implementations may omit
+`attachRun` and `iterateBatchResults`. Gating moves from method
 presence into the return value: each call resolves a `CapabilityResult`, either
 `{ ok: true, data, source: "live" }` or `{ ok: false, data: null, gap }` carrying
 the same `ContractGap` vocabulary the degradation envelope uses. This is the

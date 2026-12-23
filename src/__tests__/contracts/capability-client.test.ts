@@ -328,7 +328,9 @@ describe("capability client — non-throwing single surface", () => {
     // Optional runtime methods stay present as result-shaped facade methods —
     // they resolve ok:false instead of vanishing.
     expect(typeof client.getRun).toBe("function");
+    expect(typeof client.attachRun).toBe("function");
     expect(typeof client.submitBatch).toBe("function");
+    expect(typeof client.iterateBatchResults).toBe("function");
   });
 
   it("kanban.extended is a gated surface — result-shaped, never a silent no-op", async () => {

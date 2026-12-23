@@ -9,11 +9,8 @@ import type {
   RuntimeBatchStatus,
   RuntimeBatchResult,
 } from "../core/runtime/client.js";
-import {
-  isNonTerminalStreamError,
-  RUN_STREAM_EVENT_NAMES,
-  type RunEventStreamHandlers,
-} from "../core/runtime/run-stream.js";
+import type { RunEventStreamHandlers } from "../core/runtime/run-stream.js";
+import { settleStreamCall } from "./stream-outcome.js";
 import type { RuntimeControlClient } from "../core/runtime/control-plane/runtime-control-client.js";
 import type { RuntimeEventClient } from "../core/runtime/control-plane/events.js";
 import type {
@@ -76,6 +73,13 @@ export type CapabilityGated<T> = {
  * of failing `TS2353` on an excess property.
  */
 export type StreamRunBody = RuntimeRunStartBody & {
+  sessionKey?: string;
+  session_key?: string;
+  session_id?: string;
+};
+
+export type AttachRunOptions = {
+  signal?: AbortSignal;
   sessionKey?: string;
   session_key?: string;
   session_id?: string;
@@ -161,10 +165,28 @@ export interface CapabilityClient {
     handlers: RunEventStreamHandlers,
     options?: { signal?: AbortSignal },
   ): Promise<CapabilityResult<RunStreamOutcome>>;
+  /**
+   * Subscribe to an existing run without submitting it again. Hermes and
+   * OpenClaw observe future events only. Abort stops local observation and
+   * does not cancel the backend run.
+   */
+  attachRun?(
+    runId: string,
+    handlers: RunEventStreamHandlers,
+    options?: AttachRunOptions,
+  ): Promise<CapabilityResult<RunStreamOutcome>>;
   submitBatch(requests: RuntimeBatchRequest[]): Promise<CapabilityResult<RuntimeBatchStatus>>;
   getBatch(batchId: string): Promise<CapabilityResult<RuntimeBatchStatus>>;
   cancelBatch(batchId: string): Promise<CapabilityResult<RuntimeBatchStatus>>;
   getBatchResults(batchId: string): Promise<CapabilityResult<RuntimeBatchResult[]>>;
+  /**
+   * Opt-in incremental batch results. Existing `getBatchResults` array clients
+   * keep working. A malformed JSONL line fails the iterator immediately.
+   */
+  iterateBatchResults?(
+    batchId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<CapabilityResult<AsyncIterable<RuntimeBatchResult>>>;
   // lifecycle
   readonly sessions: CapabilityGated<SessionClient>;
   readonly tasks: CapabilityGated<TaskClient>;
@@ -181,6 +203,10 @@ export interface CapabilityClient {
   readonly wiki: CapabilityGated<GatewayWikiClient>;
   readonly agentConfig: CapabilityGated<GatewayAgentConfigClient>;
 }
+
+/** Capability facade returned by the package's client factories. */
+export type CreatedCapabilityClient = CapabilityClient &
+  Required<Pick<CapabilityClient, "attachRun" | "iterateBatchResults">>;
 
 type LazyAsync<T> = T | (() => T | Promise<T>);
 
@@ -218,6 +244,12 @@ export type CreateCapabilityClientOptions = {
       /** Invoked with the run id as soon as the run starts (before events). */
       onRunId?: (runId: string) => void;
     },
+  ) => Promise<void>;
+  /** Gateway attach transport: subscribe to an existing run id. */
+  attachRunBridge?: (
+    runId: string,
+    handlers: RunEventStreamHandlers,
+    options?: AttachRunOptions,
   ) => Promise<void>;
   /** Extra teardown run by dispose() after the control plane is disposed. */
   onDispose?: () => Promise<void> | void;
@@ -274,19 +306,9 @@ async function resolveLazy<T>(value: LazyAsync<T>): Promise<T> {
   return typeof value === "function" ? await (value as () => T | Promise<T>)() : value;
 }
 
-/**
- * True for an AbortError-class rejection — a `DOMException`/`Error` whose
- * `name` is `"AbortError"` (fetch/`AbortController` and provider-internal
- * aborts both surface this). Kept local to the streamRun path: abort is a
- * call-shape concern (see decision-rule (d)), never a global reclassification.
- */
-function isAbortError(error: unknown): boolean {
-  return (error as { name?: unknown } | null | undefined)?.name === "AbortError";
-}
-
 export function createCapabilityClient(
   options: CreateCapabilityClientOptions,
-): CapabilityClient {
+): CreatedCapabilityClient {
   const backends = options.backends ?? {};
   const snapshot = createCapabilitySnapshot({
     providerKind: options.providerKind,
@@ -653,8 +675,6 @@ export function createCapabilityClient(
       ),
     async streamRun(body, handlers, streamOptions): Promise<CapabilityResult<RunStreamOutcome>> {
       const call = "client.streamRun()";
-      // Gate exactly as the shared executor does: unsupported/undeclared →
-      // notated gap; declared-but-unwired → "cannot serve … here".
       const gap = await gapFor("streaming", call);
       if (gap) return gapResult(gap);
       const stream = runtime.streamRun
@@ -675,108 +695,44 @@ export function createCapabilityClient(
           ),
         );
       }
-
-      // Wrap the caller's handlers to observe the stream while forwarding every
-      // callback unchanged: capture the first runId, remember the terminal
-      // event and the LAST error passed to onError. `ok` will reflect the CALL;
-      // this observation becomes the run's own outcome data.
-      let runId: string | null = null;
-      let outcome: RunStreamOutcome["outcome"] = null;
-      let errorDetails: RuntimeRunErrorDetails | undefined;
-      let sawError = false;
-      let lastError: unknown;
-      const wrapped: RunEventStreamHandlers = {
-        onEvent: (event) => {
-          if (runId === null && event.runId) runId = event.runId;
-          if (event.event === RUN_STREAM_EVENT_NAMES.RUN_COMPLETED) {
-            outcome = "completed";
-            errorDetails = undefined;
-          } else if (event.event === RUN_STREAM_EVENT_NAMES.RUN_FAILED) {
-            outcome = "failed";
-            errorDetails = event.errorDetails;
-          } else if (event.event === RUN_STREAM_EVENT_NAMES.RUN_CANCELLED) {
-            outcome = "cancelled";
-            errorDetails = undefined;
-          }
-          handlers.onEvent(event);
-        },
-        onError: (error) => {
-          // A NON-terminal per-frame error (a single malformed frame the lower
-          // layers deliberately forward WITHOUT tearing the stream down — see
-          // gateway-stream-run.ts / the control-plane run-stream bridge) is
-          // observability only: forward it, but do not let it decide the call's
-          // outcome. Only a terminal onError records the failure.
-          if (!isNonTerminalStreamError(error)) {
-            sawError = true;
-            lastError = error;
-          }
-          handlers.onError?.(error);
-        },
-        onComplete: handlers.onComplete,
-      };
-
-      // Caller-initiated (or provider-internal) abort → a `request-aborted`
-      // gap, with a best-effort cancel so no gateway run is orphaned.
-      const abortedGap = async (): Promise<CapabilityResult<RunStreamOutcome>> => {
-        let cancelNote: string;
-        if (runId !== null && runtime.cancelRun) {
-          // Decision: cancel is fire-and-forget cleanup, not a caller-invoked
-          // call — EVERY error is swallowed (auth included). The auth/unknown
-          // rethrow carve-out applies to what the caller asked for (the stream),
-          // never to teardown we initiated on their behalf; a failed cancel must
-          // not turn an abort into a thrown auth error.
-          try {
-            void runtime.cancelRun(runId).catch(() => undefined);
-          } catch {
-            // A synchronous cleanup failure must not prevent abort settlement.
-          }
-          cancelNote = `cancel requested for run ${runId}`;
-        } else {
-          cancelNote = "no cancel issued (run id unknown or cancelRun unsupported)";
-        }
+      return settleStreamCall({
+        call,
+        runtime,
+        handlers,
+        streamOptions,
+        cancelOnAbort: true,
+        stream: (wrapped, invokeOptions) => stream(body, wrapped, invokeOptions),
+      });
+    },
+    async attachRun(runId, handlers, attachOptions): Promise<CapabilityResult<RunStreamOutcome>> {
+      const call = "client.attachRun()";
+      const gap = await gapFor("streaming", call);
+      if (gap) return gapResult(gap);
+      const attach = options.attachRunBridge;
+      if (!attach) {
         return gapResult(
-          fallbackGap("capability:streaming", call, `${call} aborted: ${cancelNote}`, "request-aborted"),
-        );
-      };
-
-      // The gateway bridge knows the run id from `startRun` before any event —
-      // capture it so an abort that lands before the first frame can still issue
-      // a best-effort cancel (otherwise a run started microseconds before abort
-      // would be orphaned).
-      const streamInvokeOptions = {
-        ...streamOptions,
-        onRunId: (id: string) => {
-          if (runId === null && id) runId = id;
-        },
-      };
-      try {
-        await stream(body, wrapped, streamInvokeOptions);
-      } catch (error) {
-        // (c) caller's signal aborted, on the reject path, and (d) an
-        // AbortError-class rejection even without our signal — both are aborts,
-        // checked BEFORE delegating to the generic classifier.
-        if (streamOptions?.signal?.aborted || isAbortError(error)) return abortedGap();
-        // (e) other rejections → existing classification (auth/unknown rethrow).
-        return gapResult(
-          classifyCapabilityFailure({ error, area: "capability:streaming", expectedContract: call, call }),
+          unsupportedGap(
+            options,
+            "streaming",
+            call,
+            `runtime client for "${options.providerKind}" does not implement ${call}`,
+            `provider "${options.providerKind}" cannot serve capability "streaming" here.`,
+          ),
         );
       }
-      // (c) caller's signal aborted even though the call resolved.
-      if (streamOptions?.signal?.aborted) return abortedGap();
-      // (a) clean resolve: a terminal was seen, or the stream ended without any
-      // onError — the streaming call succeeded; report the run's outcome.
-      if (outcome !== null || !sawError) return liveResult({ runId, outcome,
-        ...(errorDetails ? { errorDetails } : {}),
+      return settleStreamCall({
+        call,
+        runtime,
+        handlers,
+        streamOptions: attachOptions?.signal ? { signal: attachOptions.signal } : undefined,
+        cancelOnAbort: false,
+        initialRunId: runId,
+        stream: (wrapped, invokeOptions) =>
+          attach(runId, wrapped, {
+            ...attachOptions,
+            ...(invokeOptions?.signal ? { signal: invokeOptions.signal } : {}),
+          }),
       });
-      // (b) resolved but an onError with no terminal → the run-stream was torn
-      // down mid-flight. An abort reported THROUGH the handler is still an abort,
-      // not an unknown fault, so route an AbortError-class onError to the same
-      // request-aborted gap (with best-effort cancel); otherwise classify the
-      // error (kills the divergence where a swallowed onError looked like ok:true).
-      if (isAbortError(lastError)) return abortedGap();
-      return gapResult(
-        classifyCapabilityFailure({ error: lastError, area: "capability:streaming", expectedContract: call, call }),
-      );
     },
     submitBatch: (requests) =>
       execute(
@@ -801,6 +757,14 @@ export function createCapabilityClient(
         "batch",
         "client.getBatchResults()",
         runtime.getBatchResults ? () => runtime.getBatchResults!(batchId) : undefined,
+      ),
+    iterateBatchResults: (batchId, iterateOptions) =>
+      execute(
+        "batch",
+        "client.iterateBatchResults()",
+        runtime.iterateBatchResults
+          ? () => runtime.iterateBatchResults!(batchId, iterateOptions)
+          : undefined,
       ),
 
     ...controlPlaneSurfaces,

@@ -36,10 +36,25 @@ export async function inspectCapabilityClientConformance(
       call: "streamRun",
       run: () => client.streamRun({ input: "conformance probe", dryRun: true }, { onEvent: () => undefined }),
     },
+    ...(client.attachRun ? [{
+      call: "attachRun",
+      run: () => client.attachRun!("conformance-probe", { onEvent: () => undefined }),
+    }] : []),
     { call: "submitBatch", run: () => client.submitBatch([]) },
     { call: "getBatch", run: () => client.getBatch("conformance-probe") },
     { call: "cancelBatch", run: () => client.cancelBatch("conformance-probe") },
     { call: "getBatchResults", run: () => client.getBatchResults("conformance-probe") },
+    ...(client.iterateBatchResults ? [{
+      call: "iterateBatchResults",
+      run: async () => {
+        const controller = new AbortController();
+        try {
+          return await client.iterateBatchResults!("conformance-probe", { signal: controller.signal });
+        } finally {
+          controller.abort();
+        }
+      },
+    }] : []),
     { call: "sessions.listSessions", run: () => client.sessions.listSessions({}) },
     { call: "tasks.listTasks", run: () => client.tasks.listTasks({}) },
     { call: "models.listModels", run: () => client.models.listModels() },

@@ -208,11 +208,74 @@ export class BaseHttpApiClient {
     return this.requestWithResponse(path, init, async (response) => response);
   }
 
+  /** Return the body at headers while keeping the request active through consumption. */
+  protected requestBodyStream(path: string, init?: HttpApiRequestInit): Promise<ReadableStream<Uint8Array> | null> {
+    return new Promise((resolve, reject) => {
+      void this.requestWithResponseSignal(path, init, async (response, signal) => {
+        if (!response.body) {
+          resolve(null);
+          return;
+        }
+        const reader = response.body.getReader();
+        await new Promise<void>((complete) => {
+          let finished = false;
+          let onAbort: () => void;
+          const finish = () => {
+            finished = true;
+            signal.removeEventListener("abort", onAbort);
+            reader.releaseLock();
+            complete();
+          };
+          const cancel = (reason: unknown) => {
+            const cancelled = reader.cancel(reason);
+            finish();
+            return cancelled;
+          };
+          const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+              onAbort = () => {
+                controller.error(signal.reason);
+                void cancel(signal.reason).catch(() => undefined);
+              };
+              if (signal.aborted) onAbort();
+              else signal.addEventListener("abort", onAbort, { once: true });
+            },
+            async pull(controller) {
+              try {
+                const chunk = await reader.read();
+                if (finished) return;
+                if (!chunk.done) {
+                  controller.enqueue(chunk.value);
+                  return;
+                }
+                controller.close();
+              } catch (error) {
+                if (finished) return;
+                controller.error(error);
+              }
+              finish();
+            },
+            cancel,
+          }, { highWaterMark: 0 });
+          resolve(stream);
+        });
+      }).catch(reject);
+    });
+  }
+
   /** Keep the request deadline and caller signal active until the body consumer settles. */
-  protected async requestWithResponse<T>(
+  protected requestWithResponse<T>(
     path: string,
     init: HttpApiRequestInit | undefined,
     consume: (response: Response) => Promise<T>,
+  ): Promise<T> {
+    return this.requestWithResponseSignal(path, init, consume);
+  }
+
+  private async requestWithResponseSignal<T>(
+    path: string,
+    init: HttpApiRequestInit | undefined,
+    consume: (response: Response, signal: AbortSignal) => Promise<T>,
   ): Promise<T> {
     const normalizedPath = this.resolvePath(path);
     const method: HttpApiHttpMethod = init?.method ?? "GET";
@@ -270,7 +333,7 @@ export class BaseHttpApiClient {
       });
 
       consumingBody = true;
-      return await consume(response);
+      return await consume(response, abortSignal.signal);
     } catch (error) {
       if (error instanceof HttpApiError) {
         throw error;

@@ -1,4 +1,4 @@
-import type { GatewayStreamRunBridge } from "./gateway-stream-run.js";
+import type { GatewayAttachRunBridge, GatewayStreamRunBridge } from "./gateway-stream-run.js";
 
 export type TrackedStreamRunBridge = {
   /** The bridge to wire onto the facade — identical contract, plus teardown. */
@@ -77,6 +77,41 @@ export function trackStreamRunBridge(
       // Forward every caller option (e.g. `onRunId`) — only `signal` is
       // replaced with the composed one.
       await bridge(body, handlers, { ...options, signal });
+    } finally {
+      cleanup();
+      live.delete(controller);
+    }
+  };
+
+  return {
+    bridge: tracked,
+    disposeAll: () => {
+      disposed = true;
+      for (const controller of [...live]) controller.abort();
+      live.clear();
+    },
+  };
+}
+
+export type TrackedAttachRunBridge = {
+  bridge: GatewayAttachRunBridge;
+  disposeAll: () => void;
+};
+
+/** Track attach-run subscriptions so dispose() can abort in-flight observation. */
+export function trackAttachRunBridge(
+  bridge: GatewayAttachRunBridge,
+): TrackedAttachRunBridge {
+  const live = new Set<AbortController>();
+  let disposed = false;
+
+  const tracked: GatewayAttachRunBridge = async (runId, handlers, options) => {
+    const controller = new AbortController();
+    if (disposed) controller.abort();
+    else live.add(controller);
+    const { signal, cleanup } = composeTrackedSignal(controller.signal, options?.signal);
+    try {
+      await bridge(runId, handlers, { ...options, signal });
     } finally {
       cleanup();
       live.delete(controller);

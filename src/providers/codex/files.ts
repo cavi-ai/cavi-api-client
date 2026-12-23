@@ -62,6 +62,23 @@ export class CodexFilesClient extends BaseHttpApiClient {
     return this.requestWithResponse(codexFileContentPath(fileId), { method: "GET" }, (response) => response.text());
   }
 
+  /** Open a file content body for incremental JSONL reads. */
+  async openFileContentStream(
+    fileId: string,
+    signal?: AbortSignal,
+  ): Promise<ReadableStream<Uint8Array>> {
+    const body = await this.requestBodyStream(codexFileContentPath(fileId), {
+      method: "GET",
+      ...(signal ? { signal } : {}),
+    });
+    if (!body) {
+      throw new ApiClientError("codex-files: file content response has no body", {
+        code: ApiClientErrorCode.TransportUnavailable,
+      });
+    }
+    return body;
+  }
+
   retrieveFile(fileId: string): Promise<CodexFileObject> {
     return this.request<CodexFileObject>(codexFilePath(fileId));
   }

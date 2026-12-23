@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inspectCapabilityClientConformance } from "../../testing/capability-client-conformance.js";
-import { createCapabilityClient } from "../../contracts/capability-client.js";
+import { createCapabilityClient, type CapabilityClient } from "../../contracts/capability-client.js";
 import type { RuntimeClient } from "../../core/runtime/client.js";
 import { PROVIDER_CAPABILITIES } from "../../providers/capability-declarations.js";
 
@@ -27,6 +27,18 @@ describe("inspectCapabilityClientConformance", () => {
     const report = await inspectCapabilityClientConformance(client);
     expect(report.ok).toBe(false);
     expect(report.rejections.map((r) => r.call)).toContain("getRun");
+  });
+
+  it("accepts custom clients that omit optional operations", async () => {
+    const client = createCapabilityClient({ providerKind: "codex", runtime });
+    const customClient: CapabilityClient = { ...client };
+    delete customClient.attachRun;
+    delete customClient.iterateBatchResults;
+    const report = await inspectCapabilityClientConformance(customClient);
+    expect(report.ok).toBe(true);
+    const calls = report.probes.map(({ call }) => call);
+    expect(calls).not.toContain("attachRun");
+    expect(calls).not.toContain("iterateBatchResults");
   });
 
   it("reports a synchronously-throwing surface (probe.run() stays inside the try)", async () => {

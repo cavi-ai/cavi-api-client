@@ -182,6 +182,7 @@ const APPROVED_ROOT_CAPABILITY_CONTRACT_ADDITIONS = [
   "CapabilityGatedMethod",
   "CreateCapabilityClientOptions",
   "StreamRunBody",
+  "AttachRunOptions",
   "RunStreamOutcome",
   "createApiClient",
   "CreateApiClientOptions",

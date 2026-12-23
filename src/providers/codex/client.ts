@@ -35,7 +35,8 @@ import type {
   RuntimeBatchResult,
 } from "../../core/runtime/batch.js";
 import { CodexFilesClient } from "./files.js";
-import { buildBatchInputJsonl, mapOpenAIBatch, parseOpenAIBatchOutput } from "./batch.js";
+import { buildBatchInputJsonl, mapOpenAIBatch, mapOpenAIBatchResult, parseOpenAIBatchOutput } from "./batch.js";
+import { iterateJsonlLines, parseJsonlObject } from "../../core/runtime/batch-jsonl.js";
 import {
   mapOpenAIResponseStreamEvent,
   readOpenAIResponseRunId,
@@ -187,6 +188,37 @@ export class CodexApiClient extends BaseHttpApiClient implements RuntimeClient {
       );
     }
     return results;
+  }
+
+  async iterateBatchResults(
+    batchId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<AsyncIterable<RuntimeBatchResult>> {
+    const signal = options?.signal;
+    const raw = await this.request<Record<string, unknown>>(codexBatchPath(batchId), { signal });
+    const outputFileId = typeof raw.output_file_id === "string" ? raw.output_file_id : undefined;
+    const errorFileId = typeof raw.error_file_id === "string" ? raw.error_file_id : undefined;
+    if (!outputFileId && !errorFileId) {
+      throw new ApiClientError(
+        `codex-responses: batch ${batchId} results are not available yet — poll getBatch until resultsAvailable is true`,
+        { code: ApiClientErrorCode.EndpointNotFound },
+      );
+    }
+    const files = this.files;
+    return {
+      async *[Symbol.asyncIterator]() {
+        for (const fileId of [outputFileId, errorFileId]) {
+          if (!fileId) continue;
+          const body = await files.openFileContentStream(fileId, signal);
+          for await (const { line, lineNumber } of iterateJsonlLines(body, signal)) {
+            yield mapOpenAIBatchResult(
+              parseJsonlObject(line, lineNumber, "codex-responses"),
+              mapOpenAIResponseToRunStatus,
+            );
+          }
+        }
+      },
+    };
   }
 
   async streamRun(

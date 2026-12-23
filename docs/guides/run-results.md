@@ -122,6 +122,9 @@ mark that output as partial rather than treating it as a completed answer.
 
 `waitForBatch` uses the same local budgets to wait until `getBatch` reports
 `resultsAvailable`. It does not submit, cancel, or dispose the client.
+`attachRun` resumes observation of a retained Hermes or OpenClaw run ID
+without starting another run. `iterateBatchResults` processes each batch
+result as its JSONL line arrives.
 
 `waitForRun` is available from the root and `@cavi-ai/api-client/contracts`.
 It accepts a configured facade and an existing run. Start work once, persist
