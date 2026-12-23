@@ -203,6 +203,7 @@ export {
   type CapabilityGatedMethod,
   type CreateCapabilityClientOptions,
   type StreamRunBody,
+  type AttachRunOptions,
   type RunStreamOutcome,
 } from "./contracts/capability-client.js";
 export { waitForRun, type RunWaitOptions, type RunWaitResult } from "./contracts/run-wait.js";

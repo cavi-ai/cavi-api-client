@@ -51,6 +51,22 @@ function extractErrorMessage(value: unknown): string {
   return "batch request errored";
 }
 
+export function mapMessageBatchResult(
+  parsed: Record<string, unknown>,
+  mapMessage: (message: AnthropicMessage) => RuntimeRunStatus,
+): RuntimeBatchResult {
+  const customId = typeof parsed.custom_id === "string" ? parsed.custom_id : "";
+  const result = isRecord(parsed.result) ? parsed.result : {};
+  const type = typeof result.type === "string" ? result.type : "errored";
+  if (type === "succeeded" && isRecord(result.message)) {
+    return { customId, outcome: "succeeded", run: mapMessage(result.message as AnthropicMessage) };
+  }
+  if (type === "errored") {
+    return { customId, outcome: "errored", error: extractErrorMessage(result.error) };
+  }
+  return { customId, outcome: type };
+}
+
 /**
  * Parse Anthropic batch results JSONL (one JSON object per line) into canonical
  * results. `mapMessage` maps a succeeded line's Anthropic message to a run status.
@@ -70,16 +86,7 @@ export function parseMessageBatchResults(
       continue;
     }
     if (!isRecord(parsed)) continue;
-    const customId = typeof parsed.custom_id === "string" ? parsed.custom_id : "";
-    const result = isRecord(parsed.result) ? parsed.result : {};
-    const type = typeof result.type === "string" ? result.type : "errored";
-    if (type === "succeeded" && isRecord(result.message)) {
-      out.push({ customId, outcome: "succeeded", run: mapMessage(result.message as AnthropicMessage) });
-    } else if (type === "errored") {
-      out.push({ customId, outcome: "errored", error: extractErrorMessage(result.error) });
-    } else {
-      out.push({ customId, outcome: type });
-    }
+    out.push(mapMessageBatchResult(parsed, mapMessage));
   }
   return out;
 }

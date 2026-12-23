@@ -89,7 +89,7 @@ See [Python runtime access](docs/guides/python-runtime.md).
 The contract is tiered. **`RuntimeClient`** is the universal surface every
 provider implements — `getRuntimeCapabilities`, `startRun`, optional
 `getRun`/`cancelRun`, optional `streamRun`, and an optional batch surface
-(`submitBatch`/`getBatch`/`cancelBatch`/`getBatchResults`). **`GatewayApiClient`** extends it for
+(`submitBatch`/`getBatch`/`cancelBatch`/`getBatchResults`/`iterateBatchResults`). **`GatewayApiClient`** extends it for
 gateway backends, adding teams, kanban, workspace, and operator surfaces. Each
 provider declares a capability profile; raw calls to unsupported surfaces can
 throw typed errors. The application facade represents known failures as gaps.

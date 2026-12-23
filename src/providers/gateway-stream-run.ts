@@ -25,6 +25,19 @@ export type GatewayStreamRunBridge = (
   },
 ) => Promise<void>;
 
+export type GatewayAttachRunOptions = {
+  signal?: AbortSignal;
+  sessionKey?: string;
+  session_key?: string;
+  session_id?: string;
+};
+
+export type GatewayAttachRunBridge = (
+  runId: string,
+  handlers: RunEventStreamHandlers,
+  options?: GatewayAttachRunOptions,
+) => Promise<void>;
+
 /**
  * The gateway half of the unified `streamRun`: start the run through the
  * gateway runtime, subscribe to its run-event stream, forward canonical
@@ -70,80 +83,95 @@ export function createGatewayStreamRun(params: {
     // still issue a best-effort cancel.
     options?.onRunId?.(runId);
     const provider = params.createProvider(body, runId);
+    await pumpRunEvents(provider, runId, handlers, options?.signal);
+  };
+}
 
-    await new Promise<void>((resolve, reject) => {
-      let settled = false;
-      let completeFired = false;
-      let subscription: RunEventStreamSubscription | null = null;
-      // Fire the consumer's onComplete at most once, whether the end-of-stream
-      // arrives as a terminal event or the provider's own onComplete.
-      const fireComplete = (): void => {
-        // Once (completeFired) and never after settle. onComplete and
-        // onError/abort are mutually exclusive: a terminal event fires
-        // fireComplete BEFORE finish (settled still false), but a provider's
-        // own onComplete arriving AFTER an error/abort settle is dropped.
-        if (settled || completeFired) return;
-        completeFired = true;
-        handlers.onComplete?.();
-      };
-      const finish = (error?: unknown): void => {
-        if (settled) return;
-        settled = true;
-        options?.signal?.removeEventListener("abort", onAbort);
-        void subscription?.dispose();
-        if (error === undefined) resolve();
-        else reject(toError(error));
-      };
-      const onAbort = (): void => finish();
-      options?.signal?.addEventListener("abort", onAbort, { once: true });
+/**
+ * Subscribe to an existing gateway run without starting a new one. Future
+ * events only: the underlying providers do not replay history.
+ */
+export function createGatewayAttachRun(params: {
+  createProvider: (runId: string, options?: GatewayAttachRunOptions) => RunEventStreamProvider;
+  validate?: (runId: string, options?: GatewayAttachRunOptions) => void;
+}): GatewayAttachRunBridge {
+  return async (runId, handlers, options) => {
+    if (options?.signal?.aborted) return;
+    const id = runId.trim();
+    if (!id) {
+      throw new CapabilityCallRejected("attachRun requires a run id", 400);
+    }
+    params.validate?.(id, options);
+    const provider = params.createProvider(id, options);
+    await pumpRunEvents(provider, id, handlers, options?.signal);
+  };
+}
 
-      provider
-        .subscribe(
-          { runId, ...(options?.signal ? { signal: options.signal } : {}) },
-          {
-            onEvent: (event) => {
-              // Drop everything after settle: a terminal frame racing an
-              // abort/error settle must not forward or fire onComplete (I2).
-              if (settled) return;
-              try {
-                handlers.onEvent(event);
-              } catch (error) {
-                finish(toError(error));
-                return;
-              }
-              if (TERMINAL_EVENTS.has(event.event)) {
-                fireComplete();
-                finish();
-              }
-            },
-            onError: (error) => {
-              if (settled) return;
-              handlers.onError?.(error);
-              // Per-frame protocol errors are observability-only; only a
-              // terminal error settles (and rejects) the bridge.
-              if (isNonTerminalStreamError(error)) return;
-              finish(error ?? new ApiClientError("stream transport error", {
-                type: ApiClientErrorType.Transport,
-                code: ApiClientErrorCode.TransportUnavailable,
-              }));
-            },
-            onComplete: () => {
+async function pumpRunEvents(
+  provider: RunEventStreamProvider,
+  runId: string,
+  handlers: RunEventStreamHandlers,
+  signal?: AbortSignal,
+): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    let completeFired = false;
+    let subscription: RunEventStreamSubscription | null = null;
+    const fireComplete = (): void => {
+      if (settled || completeFired) return;
+      completeFired = true;
+      handlers.onComplete?.();
+    };
+    const finish = (error?: unknown): void => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener("abort", onAbort);
+      void subscription?.dispose();
+      if (error === undefined) resolve();
+      else reject(toError(error));
+    };
+    const onAbort = (): void => finish();
+    signal?.addEventListener("abort", onAbort, { once: true });
+
+    provider
+      .subscribe(
+        { runId, ...(signal ? { signal } : {}) },
+        {
+          onEvent: (event) => {
+            if (settled) return;
+            try {
+              handlers.onEvent(event);
+            } catch (error) {
+              finish(toError(error));
+              return;
+            }
+            if (TERMINAL_EVENTS.has(event.event)) {
               fireComplete();
               finish();
-            },
+            }
           },
-        )
-        .then((sub) => {
-          subscription = sub;
-          if (settled) void sub.dispose();
-        }, finish);
+          onError: (error) => {
+            if (settled) return;
+            handlers.onError?.(error);
+            if (isNonTerminalStreamError(error)) return;
+            finish(error ?? new ApiClientError("stream transport error", {
+              type: ApiClientErrorType.Transport,
+              code: ApiClientErrorCode.TransportUnavailable,
+            }));
+          },
+          onComplete: () => {
+            fireComplete();
+            finish();
+          },
+        },
+      )
+      .then((sub) => {
+        subscription = sub;
+        if (settled) void sub.dispose();
+      }, finish);
 
-      // A signal already aborted before subscribe was wired won't fire the
-      // listener (listeners added to an aborted signal never run), so settle
-      // explicitly — the `.then` above disposes the subscription once it lands.
-      if (options?.signal?.aborted) finish();
-    });
-  };
+    if (signal?.aborted) finish();
+  });
 }
 
 /**
@@ -151,7 +179,7 @@ export function createGatewayStreamRun(params: {
  * the gateway superset fields. Missing key is a caller mistake, named before
  * any request happens.
  */
-export function requireGatewaySessionKey(body: RuntimeRunStartBody): string {
+export function requireGatewaySessionKey(body: object): string {
   const gatewayBody = body as {
     sessionKey?: string;
     session_key?: string;

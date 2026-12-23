@@ -344,6 +344,53 @@ describe("createApiClient — the one front door", () => {
     expect(eventsHeaders?.["X-Hermes-Session-Key"]).toBe("sess-9");
   });
 
+  it("hermes attachRun observes an existing run without submitting it again", async () => {
+    const sseBody = [
+      { event: RUN_STREAM_EVENT_NAMES.RUN_COMPLETED, run_id: "run-1", output: "hello" },
+    ]
+      .map((payload) => `data: ${JSON.stringify(payload)}\n\n`)
+      .join("");
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (init?.method === "POST" && url.includes("/runs")) {
+        return new Response(
+          JSON.stringify({ run_id: "run-1", status: "started", object: "hermes.run" }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/events")) {
+        return new Response(sseBody, {
+          status: 200,
+          headers: { "Content-Type": "text/event-stream" },
+        });
+      }
+      return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
+    });
+    const client = createApiClient("hermes", {
+      baseUrl: "http://gateway.test",
+      token: "secret",
+      fetchImpl: fetchImpl as typeof fetch,
+      resolver: async () => {
+        throw new Error("fetch failed");
+      },
+    });
+    const started = await client.streamRun(
+      { input: "hi", sessionKey: "sess-9" },
+      { onEvent: () => undefined },
+    );
+    expect(started).toMatchObject({ ok: true, data: { runId: "run-1" } });
+    const postsAfterStart = fetchImpl.mock.calls.filter(
+      ([url, init]) => String(url).includes("/runs") && (init as RequestInit | undefined)?.method === "POST",
+    ).length;
+    const attached = await client.attachRun("run-1", { onEvent: () => undefined }, { sessionKey: "sess-9" });
+    expect(attached).toEqual({ ok: true, data: { runId: "run-1", outcome: "completed" }, source: "live" });
+    const postsAfterAttach = fetchImpl.mock.calls.filter(
+      ([url, init]) => String(url).includes("/runs") && (init as RequestInit | undefined)?.method === "POST",
+    ).length;
+    expect(postsAfterStart).toBe(1);
+    expect(postsAfterAttach).toBe(1);
+  });
+
   // F12(b) — OpenClaw's wired streamRun path is exercised by the test below
   // (bridge reached, classified without a WS server) and, at the provider level,
   // by src/__tests__/providers/openclaw/stream-run-provider.test.ts (the R9a

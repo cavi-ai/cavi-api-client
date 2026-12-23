@@ -154,6 +154,14 @@ prefers an explicit terminal snapshot, including an empty string. Exceeding
 `waitForBatch` returns `reason: "ready"` when a batch reports
 `resultsAvailable` and `reason: "failed"` when a failed batch has no
 available results.
+`attachRun(runId, handlers, options?)` subscribes to an existing Hermes or
+OpenClaw run without submitting it again. Hermes requires `sessionKey`.
+Attachment observes future events only. Abort stops local observation and
+does not cancel the backend run. Providers without attachment resolve
+`ok: false`.
+`iterateBatchResults(batchId)` yields Codex and Claude batch results as
+JSONL lines arrive. `getBatchResults` still returns the full array. A
+malformed line fails the iterator immediately.
 OpenClaw and Hermes `streamRun` calls end the subscription and return a
 `request-invalid` gap when the collector exceeds this limit.
 

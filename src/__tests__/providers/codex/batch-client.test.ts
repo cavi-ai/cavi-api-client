@@ -154,4 +154,61 @@ describe("CodexApiClient batch", () => {
       message: "codex-responses: invalid batch JSONL at line 1",
     });
   });
+
+  it("iterateBatchResults yields the first custom ID before the final JSONL line", async () => {
+    const first = JSON.stringify({
+      custom_id: "a",
+      response: { status_code: 200, body: { id: "r", status: "completed", model: "m", output_text: "ok" } },
+      error: null,
+    });
+    const second = JSON.stringify({
+      custom_id: "b",
+      response: { status_code: 200, body: { id: "r2", status: "completed", model: "m", output_text: "later" } },
+      error: null,
+    });
+    let releaseSecond!: () => void;
+    const secondGate = new Promise<void>((resolve) => {
+      releaseSecond = resolve;
+    });
+    let secondWritten = false;
+    const server = createServer((request, response) => {
+      request.resume();
+      if (request.url === "/v1/batches/b") {
+        response.setHeader("content-type", "application/json");
+        response.end(JSON.stringify({ id: "b", status: "completed", output_file_id: "file-out" }));
+        return;
+      }
+      if (request.url === "/v1/files/file-out/content") {
+        response.writeHead(200, { "content-type": "application/jsonl" });
+        response.write(`${first}\n`);
+        void secondGate.then(() => {
+          secondWritten = true;
+          response.end(`${second}\n`);
+        });
+        return;
+      }
+      response.writeHead(404).end("{}");
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+      const { port } = server.address() as AddressInfo;
+      const client = new CodexApiClient({
+        apiKey: "sk",
+        baseUrl: `http://127.0.0.1:${port}`,
+      });
+      const iterable = await client.iterateBatchResults("b");
+      const iterator = iterable[Symbol.asyncIterator]();
+      const firstResult = await iterator.next();
+      expect(firstResult.value).toMatchObject({ customId: "a", outcome: "succeeded" });
+      expect(secondWritten).toBe(false);
+      releaseSecond();
+      const secondResult = await iterator.next();
+      expect(secondResult.value).toMatchObject({ customId: "b", outcome: "succeeded" });
+    } finally {
+      releaseSecond();
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
 });

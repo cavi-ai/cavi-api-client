@@ -16,11 +16,13 @@ import {
 import type { ProviderCapabilityResolver } from "../contracts/capability-source.js";
 import type { RuntimeClient } from "../core/runtime/client.js";
 import {
+  createGatewayAttachRun,
   createGatewayStreamRun,
   requireGatewaySessionKey,
+  type GatewayAttachRunBridge,
   type GatewayStreamRunBridge,
 } from "./gateway-stream-run.js";
-import { trackStreamRunBridge } from "./stream-run-lifecycle.js";
+import { trackAttachRunBridge, trackStreamRunBridge } from "./stream-run-lifecycle.js";
 import { HermesSseRunEventProvider } from "./hermes/sse-run-event-provider.js";
 import { PROVIDER_CAPABILITIES } from "./capability-declarations.js";
 import { createBuiltInRuntimeProviderRegistry } from "./runtime-provider-registry.js";
@@ -163,6 +165,7 @@ type AutoWiring = {
   backends: CapabilityClientBackends;
   /** Gateway streaming transport, wired when the runtime itself cannot stream. */
   streamRunBridge?: GatewayStreamRunBridge;
+  attachRunBridge?: GatewayAttachRunBridge;
   onDispose?: () => Promise<void>;
 };
 
@@ -207,6 +210,20 @@ function wireHermes(options: CreateApiClientOptions, runtime: RuntimeClient): Au
         }),
     }),
   );
+  const { bridge: attachRunBridge, disposeAll: disposeAttach } = trackAttachRunBridge(
+    createGatewayAttachRun({
+      validate: (_runId, attachOptions) =>
+        void requireGatewaySessionKey(attachOptions ?? {}),
+      createProvider: (_runId, attachOptions) =>
+        new HermesSseRunEventProvider({
+          httpBase: baseUrl,
+          authToken: options.token ?? null,
+          clientId: options.clientId ?? "cavi-api-client",
+          sessionKey: requireGatewaySessionKey(attachOptions ?? {}),
+          ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+        }),
+    }),
+  );
   return {
     resolver: createHermesCapabilityResolver({
       baseUrl,
@@ -240,7 +257,11 @@ function wireHermes(options: CreateApiClientOptions, runtime: RuntimeClient): Au
       agentConfig: () => new HermesAgentConfigApiClient(httpClientOptions(options)),
     },
     streamRunBridge,
-    onDispose: async () => disposeAll(),
+    attachRunBridge,
+    onDispose: async () => {
+      disposeAll();
+      disposeAttach();
+    },
   };
 }
 
@@ -320,6 +341,11 @@ export function wireOpenClaw(
       createProvider: () => sharedStreamProvider(),
     }),
   );
+  const { bridge: attachRunBridge, disposeAll: disposeAttach } = trackAttachRunBridge(
+    createGatewayAttachRun({
+      createProvider: () => sharedStreamProvider(),
+    }),
+  );
 
   return {
     resolver: createOpenClawCapabilityResolver(
@@ -363,6 +389,7 @@ export function wireOpenClaw(
         : {}),
     },
     streamRunBridge,
+    attachRunBridge,
     onDispose: async () => {
       // Settle in-flight bridges first (abort → each resolves and tears down
       // its subscription) BEFORE the socket closes, so nothing hangs (F1/F3).
@@ -370,6 +397,7 @@ export function wireOpenClaw(
       // client never closes it (GatewayApiClient has no dispose), so there is no
       // double-close.
       disposeAll();
+      disposeAttach();
       await socket.dispose();
     },
   };
@@ -447,6 +475,7 @@ export function createApiClient(
     backends: { ...wiring.backends, ...options.backends },
     availableOn,
     ...(wiring.streamRunBridge ? { streamRunBridge: wiring.streamRunBridge } : {}),
+    ...(wiring.attachRunBridge ? { attachRunBridge: wiring.attachRunBridge } : {}),
     ...(onDispose ? { onDispose } : {}),
   });
 }

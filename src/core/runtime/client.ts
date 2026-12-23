@@ -80,6 +80,14 @@ export interface RuntimeClient {
    * batch has not ended yet — poll `getBatch` until `resultsAvailable` is true.
    */
   getBatchResults?(batchId: string): Promise<RuntimeBatchResult[]>;
+  /**
+   * Opt-in incremental batch results. Throws an `EndpointNotFound`-class error
+   * if the batch has not ended yet. A malformed JSONL line fails immediately.
+   */
+  iterateBatchResults?(
+    batchId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<AsyncIterable<RuntimeBatchResult>>;
 }
 
 /** Throw a typed EndpointNotFound for a surface this provider does not serve. */

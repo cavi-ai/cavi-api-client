@@ -24,7 +24,8 @@ import {
   claudeMessageBatchCancelPath,
   claudeMessageBatchResultsPath,
 } from "./paths.js";
-import { mapMessageBatch, parseMessageBatchResults } from "./batch.js";
+import { mapMessageBatch, mapMessageBatchResult, parseMessageBatchResults } from "./batch.js";
+import { iterateJsonlLines, parseJsonlObject } from "../../core/runtime/batch-jsonl.js";
 import { consumeSseStream } from "../../core/sse/index.js";
 import { RUN_STREAM_EVENT_NAMES, type RunEventStreamHandlers } from "../../core/runtime/run-stream.js";
 import { mapAnthropicStreamEvent, readAnthropicRunId, readAnthropicStreamUsage } from "./stream.js";
@@ -231,6 +232,45 @@ export class ClaudeApiClient extends BaseHttpApiClient implements RuntimeClient 
       throw error;
     }
     return parseMessageBatchResults(text, mapAnthropicMessageToRunStatus);
+  }
+
+  async iterateBatchResults(
+    batchId: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<AsyncIterable<RuntimeBatchResult>> {
+    let response: Response;
+    try {
+      response = await this.requestRaw(claudeMessageBatchResultsPath(batchId), {
+        method: "GET",
+        ...(options?.signal ? { signal: options.signal } : {}),
+      });
+    } catch (error) {
+      if (error instanceof HttpApiError && error.status === 404) {
+        throw new ApiClientError(
+          `claude-sdk: batch ${batchId} results are not available yet — poll getBatch until resultsAvailable is true`,
+          { code: ApiClientErrorCode.EndpointNotFound },
+        );
+      }
+      throw error;
+    }
+    if (!response.body) {
+      throw new ApiClientError("claude-sdk: batch results response has no body", {
+        code: ApiClientErrorCode.TransportUnavailable,
+      });
+    }
+    const body = response.body;
+    return {
+      async *[Symbol.asyncIterator]() {
+        let lineNumber = 0;
+        for await (const line of iterateJsonlLines(body, options?.signal)) {
+          lineNumber += 1;
+          yield mapMessageBatchResult(
+            parseJsonlObject(line, lineNumber, "claude-sdk"),
+            mapAnthropicMessageToRunStatus,
+          );
+        }
+      },
+    };
   }
 
 }

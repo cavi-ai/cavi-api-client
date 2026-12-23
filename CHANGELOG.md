@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `waitForBatch` waits until an existing batch reports `resultsAvailable` or
   fails without results. It leaves submission, cancellation, and disposal to
   the caller.
+- `attachRun` subscribes to an existing Hermes or OpenClaw run without
+  submitting it again. Attachment observes future events only. Abort stops
+  local observation and does not cancel the backend run.
+- `iterateBatchResults` yields Codex and Claude batch results as JSONL lines
+  arrive. Existing `getBatchResults` array clients keep working. A malformed
+  line fails the iterator immediately.
 - `createStreamTextCollector` collects `message.delta` text, prefers an explicit
   terminal `run.completed` output snapshot, and preserves the last accepted text
   if a delta or snapshot exceeds the caller-supplied `maxChars` bound.
@@ -23,6 +29,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Capability maps, manifests, refresh, and operation gates read one internal
   snapshot. Buffered and streamed SSE parsing share one framing cursor.
+- Stream settlement, abort handling, and outcome mapping live in one internal
+  module used by the capability facade.
 
 ### Fixed
 
