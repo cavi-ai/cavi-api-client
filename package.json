@@ -250,6 +250,11 @@
       "import": "./dist/frameworks/react/index.js",
       "default": "./dist/frameworks/react/index.js"
     },
+    "./frameworks/ui-message-stream": {
+      "types": "./dist/frameworks/ui-message-stream/index.d.ts",
+      "import": "./dist/frameworks/ui-message-stream/index.js",
+      "default": "./dist/frameworks/ui-message-stream/index.js"
+    },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "import": "./dist/testing/index.js",

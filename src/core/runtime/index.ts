@@ -1,6 +1,7 @@
 export * from "./paths.js";
 export * from "./run.js";
 export * from "./run-results.js";
+export * from "./conversation-session.js";
 export * from "./usage.js";
 export * from "./batch.js";
 export * from "./capabilities.js";
