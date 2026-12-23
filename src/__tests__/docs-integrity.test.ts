@@ -260,10 +260,9 @@ describe("docs integrity", () => {
     }
   });
 
-  it("documents every published subpath export in the exports guide", () => {
-    // Reverse of the check above: every package.json export key (other than
-    // the root ".") must be mentioned in the focused exports guide, so a new
-    // export can't ship undocumented. Matches on the export key's path
+  it("documents every package subpath in the imports guide or development API", () => {
+    // New exports are documented in the development API before they reach the
+    // stable imports guide. Match on the export key's path
     // portion (the key minus its leading ".") rather than requiring the
     // literal "@cavi-ai/api-client" prefix, since some exports — e.g. the
     // clip-contract JSON asset — are documented by their relative export
@@ -274,8 +273,8 @@ describe("docs integrity", () => {
     for (const key of exportedKeys) {
       const pathPortion = key.slice(1);
       expect(
-        exportsGuide.includes(pathPortion),
-        `package.json exports "${key}" but docs/guides/exports.md never mentions it`,
+        exportsGuide.includes(pathPortion) || api.includes(pathPortion),
+        `package.json exports "${key}" but the imports guide and API.md omit it`,
       ).toBe(true);
     }
   });

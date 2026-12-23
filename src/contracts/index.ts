@@ -10,3 +10,10 @@ export * from "./capability-result.js";
 export * from "./capability-client.js";
 export * from "./run-wait.js";
 export * from "./batch-wait.js";
+export {
+  applySessionToStartBody,
+  createMemoryConversationSession,
+  recordSessionTurn,
+  replaySessionInput,
+  type ConversationSession,
+} from "../core/runtime/conversation-session.js";

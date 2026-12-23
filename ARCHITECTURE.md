@@ -13,7 +13,7 @@ src/index.ts
   -> contracts/
   -> providers/hermes | providers/openclaw | providers/claude | providers/codex | providers/agy | providers/opencode | providers/pi
   -> extensions/cavi
-  -> frameworks/react
+  -> frameworks/react | frameworks/ui-message-stream
 ```
 
 - `core/` owns shared HTTP, WebSocket, JSON-RPC, SSE, data-envelope, error, and
@@ -45,6 +45,8 @@ src/index.ts
   validated before composition, so missing, ambiguous, and alias-shadowed
   registries fail closed. Mutable extension configuration is snapshotted per
   registry while opaque runtime resources retain caller-owned identity.
+- `frameworks/ui-message-stream/` maps canonical run events into UI message
+  stream chunks. It is optional and framework-agnostic.
 - `frameworks/react/` contains optional React bindings. React is an optional peer
   dependency and is never imported by the root entry.
 

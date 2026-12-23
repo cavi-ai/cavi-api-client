@@ -179,6 +179,16 @@ retries, cancellation, or disposal. Existing client methods are unchanged.
 See [complete development examples](docs/guides/run-results.md) for service and
 streaming integration. These helpers require 0.19.0 or later.
 
+## Optional UI and session helpers
+
+`@cavi-ai/api-client/frameworks/ui-message-stream` converts `RunStreamEvent`
+sequences into UI message stream chunks. It does not change
+`CapabilityClient.streamRun`.
+`createMemoryConversationSession` keeps conversation items in memory.
+`applySessionToStartBody` preserves the original input for empty sessions and
+prepends history for providers that accept message-array input.
+Callers own any persistence beyond the in-memory adapter.
+
 ## Bounded run wait (0.19.0)
 
 `waitForRun(client, initialRun, options)` and its `RunWaitOptions` and
