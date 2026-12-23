@@ -69,7 +69,6 @@ entries when an application needs only one provider surface.
 | `@cavi-ai/api-client/extensions/cavi` | CAVI-owned control, portal, library, registry, and adapter surfaces |
 | `@cavi-ai/api-client/extensions/cavi/library-clip-contract.json` | Raw CaviClip ingest contract asset |
 | `@cavi-ai/api-client/frameworks/react` | React gateway bindings |
-| `@cavi-ai/api-client/frameworks/ui-message-stream` | Optional UI message stream adapter |
 | `@cavi-ai/api-client/testing` | Provider and gateway conformance helpers |
 
 `package.json` is the authoritative list of published entry points. The

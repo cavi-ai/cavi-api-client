@@ -27,9 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   terminal `run.completed` output snapshot, and preserves the last accepted text
   if a delta or snapshot exceeds the caller-supplied `maxChars` bound.
 - `@cavi-ai/api-client/frameworks/ui-message-stream` maps canonical run events
-  into UI message stream chunks without changing `CapabilityClient.streamRun`.
-- `createMemoryConversationSession` stores conversation items in memory and
-  replays them into the next `startRun` body. Persistence stays caller-owned.
+  into UI message stream chunks with run-based IDs and terminal output handling.
+- `createMemoryConversationSession` isolates stored conversation items and
+  preserves the original `startRun` input until there is history to replay.
 
 ### Changed
 

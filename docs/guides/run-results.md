@@ -126,7 +126,9 @@ mark that output as partial rather than treating it as a completed answer.
 without starting another run. `iterateBatchResults` processes each batch
 result as its JSONL line arrives.
 `createMemoryConversationSession` stores conversation items and
-`applySessionToStartBody` replays them into the next start body. See
+`applySessionToStartBody` replays them into the next start body. Empty sessions
+preserve the original input. Replaying history requires a provider that accepts
+message arrays. See
 [UI message stream](ui-message-stream.md) for the optional event adapter.
 
 `waitForRun` is available from the root and `@cavi-ai/api-client/contracts`.

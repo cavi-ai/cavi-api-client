@@ -12,13 +12,13 @@ export type ConversationSession = {
 export function createMemoryConversationSession(
   initialItems: readonly RuntimeRunMessage[] = [],
 ): ConversationSession {
-  const items = initialItems.map((item) => ({ ...item }));
+  const items = structuredClone([...initialItems]);
   return {
     getItems() {
-      return items.map((item) => ({ ...item }));
+      return structuredClone(items);
     },
     addItems(next) {
-      for (const item of next) items.push({ ...item });
+      for (const item of structuredClone(next)) items.push(item);
     },
   };
 }
@@ -36,12 +36,13 @@ export function replaySessionInput(
   return [...session.getItems(), ...inputItems(input)];
 }
 
-/** Copy a start body with prior session items prepended to `input`. */
+/** Preserve empty-session input. Replaying history requires message-array support. */
 export function applySessionToStartBody(
   session: ConversationSession,
   body: RuntimeRunStartBody,
 ): RuntimeRunStartBody {
-  return { ...body, input: replaySessionInput(session, body.input) };
+  const history = session.getItems();
+  return { ...body, input: history.length === 0 ? body.input : [...history, ...inputItems(body.input)] };
 }
 
 /** Store the user turn and assistant text after a completed run. */

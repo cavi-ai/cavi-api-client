@@ -6,7 +6,7 @@
     "commit": "b37ae83acd4ebca935fafa0a954714fbe21c9f93"
   },
   "sourceTarballSha256": "f25a2a0a16d3861910330a16a7f2173fea89ff40cff3f27014bc7420b6cb7770",
-  "contentSha256": "de6c915536918f8f6f9cb86bab3846dd7594d83e822b1d715b2956e461e0f2eb",
+  "contentSha256": "48ae731aa69e73d1aea122343a3746a6cf165f2bd1f9f591e036463655ea8a6f",
   "publicExports": [
     {
       "subpath": ".",

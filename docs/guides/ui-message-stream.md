@@ -7,7 +7,7 @@ does not change `CapabilityClient.streamRun`.
 ```ts
 import { createUiMessageStreamAdapter } from "@cavi-ai/api-client/frameworks/ui-message-stream";
 
-const adapter = createUiMessageStreamAdapter({ messageId: "msg_1" });
+const adapter = createUiMessageStreamAdapter();
 await client.streamRun(body, {
   onEvent: (event) => {
     for (const chunk of adapter.push(event)) {
@@ -17,7 +17,13 @@ await client.streamRun(body, {
 });
 ```
 
-`message.delta` becomes `text-delta`. `run.completed`, `run.failed`, and
-`run.cancelled` close the text block and emit `finish`. If a completed event
-carries an explicit `output` and no deltas arrived, the adapter emits that
-snapshot, including an empty string.
+Use one adapter per run. The default message ID comes from the run ID.
+
+`message.delta` becomes `text-delta`. When `run.completed` supplies an `output`
+that extends the streamed text, the adapter emits the remaining suffix. With
+no prior deltas, it emits the entire output, including an empty string.
+
+Set `bufferText: true` when the provider can revise earlier text. The adapter
+then waits for the terminal event and uses its output when available. Live text
+chunks are append-only, so a conflicting final snapshot in live mode ends the
+UI stream with an error.

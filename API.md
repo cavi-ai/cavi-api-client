@@ -185,7 +185,8 @@ streaming integration. These helpers require 0.19.0 or later.
 sequences into UI message stream chunks. It does not change
 `CapabilityClient.streamRun`.
 `createMemoryConversationSession` keeps conversation items in memory.
-`applySessionToStartBody` prepends those items to the next start body.
+`applySessionToStartBody` preserves the original input for empty sessions and
+prepends history for providers that accept message-array input.
 Callers own any persistence beyond the in-memory adapter.
 
 ## Bounded run wait (0.19.0)

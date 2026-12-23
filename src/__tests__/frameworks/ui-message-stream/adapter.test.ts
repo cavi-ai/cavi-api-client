@@ -42,4 +42,44 @@ describe("createUiMessageStreamAdapter", () => {
       { type: "finish", finishReason: "stop" },
     ]);
   });
+
+  it("uses run-specific default IDs and appends the unseen terminal suffix", () => {
+    const first = createUiMessageStreamAdapter();
+    const second = createUiMessageStreamAdapter();
+    expect(first.push({ event: "message.delta", runId: "run-1", delta: "hello" })).toEqual([
+      { type: "start", messageId: "run-1" },
+      { type: "text-start", id: "run-1" },
+      { type: "text-delta", id: "run-1", delta: "hello" },
+    ]);
+    expect(first.push({ event: "run.completed", runId: "run-1", output: "hello!" })).toEqual([
+      { type: "text-delta", id: "run-1", delta: "!" },
+      { type: "text-end", id: "run-1" },
+      { type: "finish", finishReason: "stop" },
+    ]);
+    expect(second.push({ event: "run.completed", runId: "run-2" })[0]).toEqual({
+      type: "start", messageId: "run-2",
+    });
+  });
+
+  it("emits the authoritative snapshot when buffered text was revised", () => {
+    const adapter = createUiMessageStreamAdapter({ bufferText: true });
+    expect(adapter.push({ event: "message.delta", runId: "run-1", delta: "hello" })).toEqual([]);
+    expect(adapter.push({ event: "run.completed", runId: "run-1", output: "goodbye" })).toEqual([
+      { type: "start", messageId: "run-1" },
+      { type: "text-start", id: "run-1" },
+      { type: "text-delta", id: "run-1", delta: "goodbye" },
+      { type: "text-end", id: "run-1" },
+      { type: "finish", finishReason: "stop" },
+    ]);
+  });
+
+  it("reports a conflicting completion after live text", () => {
+    const adapter = createUiMessageStreamAdapter();
+    adapter.push({ event: "message.delta", runId: "run-1", delta: "hello" });
+    expect(adapter.push({ event: "run.completed", runId: "run-1", output: "goodbye" })).toEqual([
+      { type: "text-end", id: "run-1" },
+      { type: "error", errorText: "Completed output differs from streamed text" },
+      { type: "finish", finishReason: "error" },
+    ]);
+  });
 });

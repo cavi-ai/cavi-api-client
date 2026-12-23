@@ -17,6 +17,8 @@ export type UiMessageStreamChunk =
 export type UiMessageStreamAdapterOptions = {
   messageId?: string;
   textId?: string;
+  /** Wait for completion when the provider can revise earlier text. */
+  bufferText?: boolean;
 };
 
 export type UiMessageStreamAdapter = {
@@ -32,24 +34,29 @@ export type UiMessageStreamAdapter = {
 export function createUiMessageStreamAdapter(
   options: UiMessageStreamAdapterOptions = {},
 ): UiMessageStreamAdapter {
-  const messageId = options.messageId?.trim() || "msg";
-  const textId = options.textId?.trim() || messageId;
+  let messageId = options.messageId?.trim() || "";
+  let textId = options.textId?.trim() || "";
+  const bufferText = options.bufferText ?? false;
   let started = false;
   let textStarted = false;
-  let sawDelta = false;
+  let deltas: string | undefined;
   let closed = false;
 
   const ensureStart = (chunks: UiMessageStreamChunk[]): void => {
     if (started) return;
+    messageId ||= globalThis.crypto.randomUUID();
+    textId ||= messageId;
     started = true;
     chunks.push({ type: "start", messageId });
   };
 
-  const ensureText = (chunks: UiMessageStreamChunk[]): void => {
+  const emitText = (chunks: UiMessageStreamChunk[], delta: string): void => {
     ensureStart(chunks);
-    if (textStarted) return;
-    textStarted = true;
-    chunks.push({ type: "text-start", id: textId });
+    if (!textStarted) {
+      textStarted = true;
+      chunks.push({ type: "text-start", id: textId });
+    }
+    chunks.push({ type: "text-delta", id: textId, delta });
   };
 
   const closeText = (chunks: UiMessageStreamChunk[]): void => {
@@ -58,30 +65,46 @@ export function createUiMessageStreamAdapter(
     textStarted = false;
   };
 
+  const closePartialText = (chunks: UiMessageStreamChunk[]): void => {
+    if (bufferText && deltas !== undefined) emitText(chunks, deltas);
+    closeText(chunks);
+  };
+
   return {
     push(event) {
       if (closed) return [];
+      messageId ||= event.runId.trim();
       const chunks: UiMessageStreamChunk[] = [];
       if (event.event === RUN_STREAM_EVENT_NAMES.MESSAGE_DELTA) {
-        ensureText(chunks);
-        sawDelta = true;
-        chunks.push({ type: "text-delta", id: textId, delta: event.delta });
+        deltas = (deltas ?? "") + event.delta;
+        if (!bufferText) emitText(chunks, event.delta);
         return chunks;
       }
       if (event.event === RUN_STREAM_EVENT_NAMES.RUN_COMPLETED) {
         ensureStart(chunks);
-        if (!sawDelta && event.output !== undefined) {
-          ensureText(chunks);
-          chunks.push({ type: "text-delta", id: textId, delta: event.output });
+        let finishReason: UiMessageStreamFinishReason = "stop";
+        const output = event.output;
+        if (bufferText || deltas === undefined) {
+          const text = output ?? deltas;
+          if (text !== undefined) emitText(chunks, text);
+        } else if (output !== undefined && output !== deltas) {
+          if (output.startsWith(deltas)) {
+            emitText(chunks, output.slice(deltas.length));
+          } else {
+            finishReason = "error";
+          }
         }
         closeText(chunks);
-        chunks.push({ type: "finish", finishReason: "stop" });
+        if (finishReason === "error") {
+          chunks.push({ type: "error", errorText: "Completed output differs from streamed text" });
+        }
+        chunks.push({ type: "finish", finishReason });
         closed = true;
         return chunks;
       }
       if (event.event === RUN_STREAM_EVENT_NAMES.RUN_FAILED) {
         ensureStart(chunks);
-        closeText(chunks);
+        closePartialText(chunks);
         chunks.push({ type: "error", errorText: event.error });
         chunks.push({ type: "finish", finishReason: "error" });
         closed = true;
@@ -89,7 +112,7 @@ export function createUiMessageStreamAdapter(
       }
       if (event.event === RUN_STREAM_EVENT_NAMES.RUN_CANCELLED) {
         ensureStart(chunks);
-        closeText(chunks);
+        closePartialText(chunks);
         chunks.push({ type: "abort", ...(event.reason ? { reason: event.reason } : {}) });
         chunks.push({ type: "finish", finishReason: "interrupted" });
         closed = true;
@@ -101,7 +124,7 @@ export function createUiMessageStreamAdapter(
       if (closed) return [];
       const chunks: UiMessageStreamChunk[] = [];
       ensureStart(chunks);
-      closeText(chunks);
+      closePartialText(chunks);
       chunks.push({ type: "finish", finishReason: "other" });
       closed = true;
       return chunks;
